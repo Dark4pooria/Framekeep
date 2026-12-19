@@ -77,13 +77,16 @@ def main_video(clips) -> encoder.Media:
 
 
 def shape_of(clips, quality: int = 0) -> Shape:
-    """quality: the length of the short side, such as 1080. 0 keeps the main video's own."""
-    media = main_video(clips)
+    """quality: the length of the short side, such as 1080, up to that of the sharpest video. 0 keeps the main video's own."""
+    media, sharpest = main_video(clips), max((clip.media.shown for clip in clips), key=min)
     width, height = media.shown
-    short = min(width, height)
-    if 0 < quality < short:
+    bigger = min(quality, min(sharpest)) > min(width, height)
+    if bigger and abs(sharpest[0] * height / (sharpest[1] * width) - 1) < .01:
+        width, height = sharpest  # 854 by 480 is meant to be 16:9 too
+    short, quality = min(width, height), min(quality, min(sharpest))
+    if 0 < quality != short:
         width, height = (2 * round(side * quality / short / 2) for side in (width, height))
-    return Shape(width, height, steady_rate(media.fps), SD if matrix_of(media) == SD else HD)
+    return Shape(width, height, steady_rate(media.fps), SD if matrix_of(media) == SD and not bigger else HD)
 
 
 def follows(before: Clip, after: Clip) -> bool:

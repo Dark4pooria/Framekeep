@@ -507,6 +507,7 @@ const editor = (() => {
       el.classList.toggle("trimmed", trim?.clip.key === clip.key);
       el.classList.toggle("narrow", width < 64);
       el.classList.toggle("tight", width < (clip.volume === 1 ? 110 : 150));
+      el.classList.toggle("tighter", width < 110 && clip.volume !== 1);
       el.classList.toggle("waiting", !source.sheet && !(source.stills && !source.stills.count));
       const said = `Clip ${i + 1} of ${clips.length}: ${source.name}, ${roughly(span(clip))}`;
       if (el.ariaLabel !== said) { el.ariaLabel = said; el.title = source.name; }
@@ -960,9 +961,10 @@ const editor = (() => {
     if (!running) {
       job = null;
       const main = mainSource(), own = Math.min(main.width, main.height), before = Number(chosen("size-of-edit"));
-      const sizes = [own, ...[1440, 1080, 720, 480].filter((size) => size < own * 0.95)].slice(0, 3);
-      $("sizes").replaceChildren(...sizes.map((size, i) => make("label", {}, make("input", { type: "radio", name: "size-of-edit", value: size, checked: sizes.includes(before) ? size === before : !i }),
-        make("span", {}, qualityName(size), make("small", { textContent: i ? "Smaller file" : "As it is" })))));
+      const sharpest = Math.max(...clips.map(sourceOf).map(({ width, height }) => Math.min(width, height)));
+      const sizes = [...(sharpest > own * 1.05 ? [sharpest] : []), own, ...[1440, 1080, 720, 480].filter((size) => size < own * 0.95)].slice(0, 3);
+      $("sizes").replaceChildren(...sizes.map((size) => make("label", {}, make("input", { type: "radio", name: "size-of-edit", value: size, checked: size === (sizes.includes(before) ? before : own) }),
+        make("span", {}, qualityName(size), make("small", { textContent: size === own ? "As it is" : size < own ? "Smaller file" : "Bigger file" })))));
       $("save-name").value = named ? title : usualName();
       $("save").querySelectorAll("img").forEach((img) => { img.src = poster(); });
     }

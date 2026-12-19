@@ -33,7 +33,12 @@ class ShapeTests(unittest.TestCase):
         self.assertEqual(editing.shape_of(clips), editing.Shape(1920, 1080, Fraction(60), "bt709"))
         self.assertEqual(editing.shape_of(clips, 720), editing.Shape(1280, 720, Fraction(60)))
         self.assertEqual(editing.shape_of(clips[:1], 720), editing.Shape(320, 240, Fraction(30), "smpte170m"), "never made bigger")
+        mostly_small = [clips[0], Clip(big, media(width=1920, height=1080, fps=60), 0, 1)]
+        self.assertEqual(editing.shape_of(mostly_small), editing.Shape(320, 240, Fraction(30), "smpte170m"))
+        self.assertEqual(editing.shape_of(mostly_small, 2160), editing.Shape(1440, 1080, Fraction(30), "bt709"), "unless another video is sharper")
         self.assertEqual(editing.shape_of([Clip(big, media(width=1080, height=1920), 0, 1)], 720), editing.Shape(720, 1280, Fraction(30)))
+        nearly_wide = [Clip(small, media(width=854, height=480), 0, 4), Clip(big, media(width=3840, height=2160), 0, 1)]
+        self.assertEqual([(shape.width, shape.height) for shape in (editing.shape_of(nearly_wide, q) for q in (0, 2160, 1080, 360))], [(854, 480), (3840, 2160), (1920, 1080), (640, 360)])
 
     def test_the_picture_is_only_kept_when_nothing_was_cut(self):
         a, about = Path("a"), media()

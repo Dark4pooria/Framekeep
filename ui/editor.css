@@ -95,7 +95,7 @@
 .tag b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
 .tag span { color: #cfcfcf; font-variant-numeric: tabular-nums; }
 .tag i { color: var(--tint); font-style: normal; font-weight: 600; }
-.tag i:empty, .narrow .tag, .tight .tag b { display: none; }
+.tag i:empty, .narrow .tag, .tight .tag b, .tighter .tag span { display: none; }
 .clip .grip { position: absolute; top: 0; bottom: 0; width: 14px; opacity: 0; cursor: ew-resize; }
 .clip .grip.start { left: 0; }
 .clip .grip.end { right: 0; }
