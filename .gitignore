@@ -1,0 +1,6 @@
+# Built or downloaded, see README.md. GitHub also refuses files over 100 MB.
+/.venv/
+/bin/
+/Framekeep/
+/FramekeepSetup.exe
+__pycache__/

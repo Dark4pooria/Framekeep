@@ -1,0 +1,10 @@
+Framekeep includes these programs and libraries, each under its own licence.
+
+yt-dlp       The Unlicense. The packaged yt-dlp.exe also contains GPLv3+ parts.   https://github.com/yt-dlp/yt-dlp
+FFmpeg       GNU General Public License, version 3 or later.                      https://ffmpeg.org  (this build: https://www.gyan.dev/ffmpeg/builds)
+Deno         MIT License.                                                         https://github.com/denoland/deno
+Python       Python Software Foundation License.                                  https://www.python.org
+pywebview    BSD 3-Clause License.                                                https://github.com/r0x0r/pywebview
+PyInstaller  GPLv2 or later, with an exception for the programs it packages.      https://pyinstaller.org
+
+The source code of each one is available at its address.

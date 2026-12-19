@@ -1,0 +1,242 @@
+"""The queue: one download and one burn-in at a time, so the next video can
+download while the current one is being burned in."""
+import itertools
+import json
+import queue
+import re
+import shutil
+import threading
+import time
+import traceback
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import downloader, encoder, paths, proc, subtitles
+from .sites import DownloadError, Site, site_of
+
+LINKS_EXPIRE = 60 * 60  # download links last two hours on BiliBili, six on YouTube; refresh well before
+ACTIVE = {"waiting", "downloading", "ready", "burning"}
+RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{d}{n}" for d in ("COM", "LPT") for n in range(1, 10))}
+
+
+def file_name(title: str, language: str | None) -> str:
+    """A name Windows accepts, built from the video's title."""
+    def clean(text):
+        text = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]', " ", text)
+        return " ".join(text.split())
+
+    stem = clean(title)[:120].strip(" .") or "Video"
+    if stem.split(".")[0].upper() in RESERVED:
+        stem = "_" + stem
+    return f"{stem} [{clean(language)[:40]}]" if language else stem
+
+
+def move_into_place(part: Path, folder: Path, stem: str, kind: str = "mp4") -> Path:
+    """Rename without ever replacing a file that's already there."""
+    for n in itertools.count(1):
+        target = folder / (f"{stem}.{kind}" if n == 1 else f"{stem} ({n}).{kind}")
+        try:
+            return part.rename(target)
+        except FileExistsError:
+            continue
+
+
+@dataclass
+class Job:
+    id: int
+    video_id: str  # what the interface knows the video by
+    url: str
+    item: int  # which one, for a link with several
+    title: str
+    sound_only: bool
+    track: dict | None
+    quality: int
+    size: str
+    position: str
+    folder: Path
+    info: dict | None
+    info_time: float
+    state: str = "waiting"
+    progress: float | None = None
+    speed: float | None = None
+    error: str = ""
+    error_code: str = ""
+    output: Path | None = None
+    used_gpu: bool | None = None
+    cancel: threading.Event = field(default_factory=threading.Event)
+    files: list = field(default_factory=list)
+    cues: list = field(default_factory=list)
+    formats: list = field(default_factory=list)
+
+    @property
+    def work(self) -> Path:
+        return paths.JOBS_DIR / str(self.id)
+
+    @property
+    def site(self) -> Site:
+        return site_of(self.url)
+
+    def view(self) -> dict:
+        return {"id": self.id, "video_id": self.video_id, "site": self.site.key, "site_name": self.site.name,
+                "title": self.title, "quality": self.quality, "sound_only": self.sound_only,
+                "language": self.track["name"] if self.track else None, "state": self.state,
+                "progress": self.progress, "speed": self.speed, "error": self.error, "error_code": self.error_code,
+                "converting": self.used_gpu is not None or self.sound_only,
+                "file": self.output.name if self.output else None, "gpu": self.used_gpu}
+
+
+class Queue:
+    def __init__(self):
+        self.jobs: dict[int, Job] = {}
+        self._ids = itertools.count(1)
+        self._download, self._burn = queue.Queue(), queue.Queue()
+        self.wipe()  # anything left over from a crash
+        for source, step in ((self._download, self._do_download), (self._burn, self._do_burn)):
+            threading.Thread(target=self._work, args=(source, step), daemon=True).start()
+
+    @staticmethod
+    def wipe() -> None:
+        """Delete every temporary file, including any copy of the sign-in."""
+        shutil.rmtree(paths.JOBS_DIR, ignore_errors=True)
+
+    def add(self, **details) -> Job:
+        job = Job(id=next(self._ids), **details)
+        self.jobs[job.id] = job
+        self._download.put(job)
+        return job
+
+    def retry(self, job_id: int) -> None:
+        job = self.jobs[job_id]
+        if job.state in ("failed", "cancelled"):
+            job.cancel = threading.Event()
+            job.state, job.error, job.error_code, job.progress = "waiting", "", "", None
+            self._download.put(job)
+
+    def stop(self, job_id: int) -> None:
+        job = self.jobs[job_id]
+        job.cancel.set()
+        if job.state in ("waiting", "ready"):  # nothing is running for it, so nothing else would notice
+            self._end(job, "cancelled")
+
+    def remove(self, job_id: int) -> None:
+        if self.jobs[job_id].state not in ACTIVE:
+            del self.jobs[job_id]
+
+    def stop_all(self) -> None:
+        for job in list(self.jobs.values()):
+            if job.state in ACTIVE:
+                self.stop(job.id)
+
+    def busy(self) -> bool:
+        return any(j.state in ACTIVE for j in list(self.jobs.values()))
+
+    def _end(self, job, state, error="", code=""):
+        shutil.rmtree(job.work, ignore_errors=True)
+        job.files, job.progress, job.speed = [], None, None
+        job.error, job.error_code, job.state = error, code, state
+
+    def _work(self, source, step):
+        while True:
+            job = source.get()
+            if job.state not in ("waiting", "ready"):  # cancelled while it was in line
+                continue
+            try:
+                step(job)
+            except proc.Cancelled:
+                self._end(job, "cancelled")
+            except DownloadError as e:
+                self._end(job, "failed", str(e), e.code)
+            except Exception as e:
+                traceback.print_exc()
+                full = getattr(e, "errno", None) == 28 or getattr(e, "winerror", None) == 112
+                self._end(job, "failed", "The disk is full. Free some space and try again." if full
+                          else f"Something went wrong: {e}", "error")
+
+    def _do_download(self, job):
+        job.state, job.progress = "downloading", None
+        shutil.rmtree(job.work, ignore_errors=True)
+        job.work.mkdir(parents=True)
+        if not job.info or time.time() - job.info_time > LINKS_EXPIRE:
+            job.info, job.info_time = downloader.probe(job.url, job.item, job.work, job.cancel), time.time()
+        info_file = job.work / "info.json"
+        job.formats = (downloader.pick_sound(job.info) if job.sound_only
+                       else downloader.pick_formats(job.info, job.quality, burning=bool(job.track)))
+        # Subtitles first: if they can't be had, say so before a long download.
+        if job.track:
+            info_file.write_text(json.dumps(job.info), encoding="utf-8")
+            job.cues = downloader.fetch_subtitles(info_file, job.track, job.work, job.site, job.cancel)
+            if not job.cues:
+                raise DownloadError(f"The {job.track['name']} subtitles are empty. Pick another language.")
+
+        def on_progress(fraction, speed):
+            job.progress, job.speed = fraction, speed
+
+        downloader.write_info(job.info, job.formats, info_file)
+        job.files = downloader.fetch_media(info_file, job.formats, job.work, job.site, on_progress, job.cancel)
+        info_file.unlink(missing_ok=True)
+        job.progress = job.speed = None
+        if job.cancel.is_set():
+            raise proc.Cancelled()
+        job.state = "ready"
+        self._burn.put(job)
+
+    def _do_burn(self, job):
+        job.state, job.progress = "burning", 0.0
+        found = encoder.inspect(job.files[0])
+        sound = encoder.inspect(job.files[1]) if len(job.files) > 1 else found
+        if not (sound.audio if job.sound_only else found.video):
+            raise DownloadError(f"What {job.site.name} sent isn’t a {'sound' if job.sound_only else 'video'} file "
+                                "Framekeep can read. Try another quality.")
+        job.folder.mkdir(parents=True, exist_ok=True)
+        stem = file_name(job.title, job.track["name"] if job.track else None)
+        kind = "mp3" if job.sound_only else "mp4"
+        part = job.folder / f"{stem} - unfinished {job.id}.{kind}"
+        try:
+            (self._make_sound if job.sound_only else self._make_video)(job, found, sound, part)
+            job.output = move_into_place(part, job.folder, stem, kind)
+        finally:
+            part.unlink(missing_ok=True)
+        self._end(job, "done")
+
+    def _encode(self, job, args, duration) -> proc.Result:
+        def on_progress(fraction):
+            job.progress = fraction
+
+        return encoder.encode(args, job.work, duration or job.info.get("duration") or 0, on_progress, job.cancel)
+
+    def _make_sound(self, job, found, sound, part):
+        result = self._encode(job, encoder.sound_args(
+            job.files[-1], part, copy=sound.audio == "mp3", title=job.title,
+            artist=job.info.get("artist") or job.info.get("uploader") or ""), sound.duration)
+        if result.code:
+            raise DownloadError(self._encode_error(result.stderr))
+
+    def _make_video(self, job, found, sound, part):
+        if job.track:
+            (job.work / "subs.ass").write_text(
+                subtitles.to_ass(job.cues, found.width, found.height, job.size, job.position), encoding="utf-8")
+        copy_video = not job.track and found.video == "h264" and found.simple
+        gpu = not copy_video and encoder.gpu_available()
+        kbps = job.formats[0].get("vbr") or job.formats[0].get("tbr") or 0
+        if not kbps and found.duration:
+            kbps = job.files[0].stat().st_size / 125 / found.duration
+        for attempt_gpu in ([True, False] if gpu else [False]):
+            job.used_gpu = None if copy_video else attempt_gpu
+            args = encoder.build_args(job.files, part, subtitles="subs.ass" if job.track else None,
+                                      copy_video=copy_video, copy_audio=sound.audio == "aac", gpu=attempt_gpu,
+                                      source_kbps=kbps, odd_size=bool(found.width % 2 or found.height % 2),
+                                      # A looping clip can come with a whole song. Stop when the picture does.
+                                      stop_at=found.duration if 0 < found.duration * 1.5 < sound.duration else 0)
+            result = self._encode(job, args, found.duration)
+            if result.code == 0:
+                return
+        raise DownloadError(self._encode_error(result.stderr))
+
+    @staticmethod
+    def _encode_error(stderr):
+        if "no space left" in stderr.lower():
+            return "The disk is full. Free some space and try again."
+        if "permission denied" in stderr.lower():
+            return "Windows won’t let Framekeep save in that folder. Choose another folder and try again."
+        last = (stderr.strip().splitlines() or ["no details"])[-1][:200]
+        return f"The file couldn’t be saved. (Details: {last})"

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
+<title>Framekeep</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="home">
+<header class="top">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 24" aria-hidden="true"><clipPath id="mark-shape"><rect width="32" height="24" rx="5"/></clipPath><g clip-path="url(#mark-shape)"><rect width="7" height="24" fill="#33427a"/><rect x="7" width="5" height="24" fill="#c75b7a"/><rect x="12" width="7" height="24" fill="#f2b05e"/><rect x="19" width="3" height="24" fill="#f1ead8"/><rect x="22" width="6" height="24" fill="#3c9c8e"/><rect x="28" width="4" height="24" fill="#1d4d60"/></g></svg>
+    <span class="name">Framekeep</span>
+  </div>
+  <div class="slot" id="top-slot"></div>
+  <button type="button" class="button quiet" id="open-sites"><i class="icon" aria-hidden="true">&#xE774;</i><span>Sites</span></button>
+  <button type="button" class="button quiet" id="open-settings"><i class="icon" aria-hidden="true">&#xE713;</i><span>Settings</span></button>
+</header>
+
+<main class="stage" id="stage">
+  <section class="start" id="start">
+    <div class="reel" aria-hidden="true"><canvas id="reel"></canvas><span class="playhead"></span></div>
+    <div class="welcome">
+      <h1 class="headline">Save a video from almost any site</h1>
+      <div class="slot" id="home-slot">
+        <form class="link" id="link-form">
+          <label class="unseen" for="link">Video link</label>
+          <i class="icon" aria-hidden="true">&#xE71B;</i>
+          <input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a video link">
+          <button type="button" class="button" id="paste">Paste</button>
+        </form>
+      </div>
+      <p class="reach">YouTube, BiliBili, TikTok, Facebook, X, Twitch and over a thousand more. <button type="button" class="text" id="see-sites">See the sites</button></p>
+    </div>
+    <div class="notice" id="notice" role="status"><p id="notice-text"></p><button type="button" class="button strong" id="notice-action" hidden></button></div>
+  </section>
+
+  <section class="listing" id="listing" hidden aria-labelledby="listing-title">
+    <h1 id="listing-title" tabindex="-1"></h1>
+    <p id="listing-note"></p>
+    <ol id="entries"></ol>
+  </section>
+
+  <section class="viewer" id="viewer" hidden aria-label="Preview">
+    <button type="button" class="button quiet" id="back" hidden><i class="icon" aria-hidden="true">&#xE72B;</i><span>Back to the list</span></button>
+    <div class="gate">
+      <div class="picture" id="picture">
+        <img class="glow" id="glow" alt="" hidden>
+        <div class="frame">
+          <img id="thumb" alt="">
+          <p class="caption" id="caption" hidden>Your subtitles will look like this</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<aside class="inspector" id="inspector" hidden aria-label="Download options">
+  <div class="about">
+    <h1 id="title" tabindex="-1"></h1>
+    <p id="facts"></p>
+  </div>
+  <fieldset class="segments wide" id="kind"><legend class="unseen">Save as</legend>
+    <label><input type="radio" name="kind" value="video" checked><span>Video</span></label>
+    <label><input type="radio" name="kind" value="sound"><span>Sound only</span></label>
+  </fieldset>
+  <p class="aside-note" id="sound-note" hidden></p>
+  <section id="quality-part">
+    <h2 id="quality-title">Quality</h2>
+    <div class="chips" id="qualities" role="radiogroup" aria-labelledby="quality-title"></div>
+    <p class="aside-note" id="quality-note" hidden></p>
+  </section>
+  <section class="subtitles" id="subtitles-part">
+    <h2 id="subtitles-title">Subtitles</h2>
+    <label class="unseen" for="search">Search languages</label>
+    <input id="search" type="search" placeholder="Search languages" autocomplete="off" spellcheck="false">
+    <div class="tracks" id="tracks" role="radiogroup" aria-labelledby="subtitles-title"></div>
+    <div class="looks" id="looks">
+      <fieldset class="segments sizes"><legend class="unseen">Text size</legend>
+        <label title="Small text"><input type="radio" name="size" value="small" aria-label="Small text"><span>A</span></label>
+        <label title="Medium text"><input type="radio" name="size" value="medium" aria-label="Medium text" checked><span>A</span></label>
+        <label title="Large text"><input type="radio" name="size" value="large" aria-label="Large text"><span>A</span></label>
+      </fieldset>
+      <fieldset class="segments"><legend class="unseen">Position</legend>
+        <label><input type="radio" name="position" value="bottom" checked><span>Bottom</span></label>
+        <label><input type="radio" name="position" value="top"><span>Top</span></label>
+      </fieldset>
+    </div>
+  </section>
+  <footer>
+    <button type="button" class="folder" id="change-folder"><i class="icon" aria-hidden="true">&#xE8B7;</i><span>Save to <b id="folder"></b></span><em>Change</em></button>
+    <button type="button" class="button go" id="download"></button>
+  </footer>
+</aside>
+
+<section class="strip" id="strip" aria-label="Downloads" hidden><ul id="jobs"></ul></section>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <header><h2 id="settings-title">Settings</h2><form method="dialog"><button class="button quiet" aria-label="Close"><i class="icon" aria-hidden="true">&#xE711;</i></button></form></header>
+  <div class="sheet">
+    <div class="setting"><div><h3>YouTube account</h3><p id="youtube-text"></p></div><button type="button" id="youtube-account" class="button"></button></div>
+    <div class="setting"><div><h3>BiliBili account</h3><p id="bilibili-text"></p></div><button type="button" id="bilibili-account" class="button"></button></div>
+    <div class="setting"><div><h3><label for="usual">Usual quality</label></h3><p>New videos start here. You can change it for each one.</p></div><select id="usual"></select></div>
+    <div class="setting"><div><h3>Downloader</h3><p id="downloader-text">Checking the version…</p></div><button type="button" id="update" class="button">Update</button></div>
+    <div class="setting"><div><h3>Converting</h3><p id="encoder-text">Checking your graphics card…</p></div></div>
+  </div>
+</dialog>
+
+<dialog id="sites" aria-labelledby="sites-title">
+  <header><h2 id="sites-title">Sites</h2><form method="dialog"><button class="button quiet" aria-label="Close"><i class="icon" aria-hidden="true">&#xE711;</i></button></form></header>
+  <label class="unseen" for="site-search">Search for a site</label>
+  <input id="site-search" type="search" placeholder="Search for a site" autocomplete="off" spellcheck="false">
+  <div class="sheet" id="site-list"></div>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
