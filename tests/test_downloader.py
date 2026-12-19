@@ -1,3 +1,4 @@
+import ctypes
 import json
 import os
 import unittest
@@ -292,9 +293,12 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(self.update(protected=True, code=None), ("permission", True))
         self.assertEqual(self.update(protected=True, code=1), ("network", True))
 
-    def test_knows_which_folders_are_protected(self):
-        self.assertFalse(downloader.paths.can_change(Path(os.environ["ProgramFiles"])))
+    def test_an_ordinary_folder_can_be_changed(self):
         self.assertTrue(downloader.paths.can_change(Path(__file__).parent))
+
+    @unittest.skipIf(ctypes.windll.shell32.IsUserAnAdmin(), "an administrator can change it")
+    def test_program_files_is_protected(self):
+        self.assertFalse(downloader.paths.can_change(Path(os.environ["ProgramFiles"])))
 
 
 if __name__ == "__main__":

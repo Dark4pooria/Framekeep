@@ -6,7 +6,7 @@ Saves videos from over a thousand sites as MP4, with the subtitles burned in if 
 
 ## Installing it
 
-Open `FramekeepSetup.exe` and press **Install**. It adds Framekeep to the Start menu.
+Download `FramekeepSetup.exe` from the [latest release](https://github.com/Dark4pooria/Framekeep/releases/latest), open it and press **Install**. It adds Framekeep to the Start menu.
 The usual folder needs no administrator. If you choose a protected one, such as Program Files, Windows asks for permission, and asks again for updates.
 To update, open a newer `FramekeepSetup.exe`: your settings, sign-ins and videos stay.
 To remove it, go to **Windows Settings > Apps > Installed apps**.
@@ -56,7 +56,7 @@ While working on it:
     .venv\Scripts\python dev_server.py                            shows the interface in a browser, at http://127.0.0.1:8765
 
 `engine/` does the work, `ui/` is the interface, `app.py` is the window, and `installer/` is the installer and uninstaller.
-For a new version, change `VERSION` in `engine/__init__.py` and build both again.
+For a new version, change `VERSION` in `engine/__init__.py` and push a tag with the same number, such as `v1.0.1`: GitHub then tests, builds and publishes it.
 
 ## What it's built on
 
