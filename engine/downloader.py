@@ -1,13 +1,14 @@
 """Looking up and downloading videos, through yt-dlp."""
 import contextlib
-import ctypes
 import json
 import math
+import os
 import re
+import shutil
 import urllib.parse
 from pathlib import Path
 
-from . import paths, proc, session, subtitles
+from . import paths, proc, session, subtitles, system
 from .sites import BILIBILI, YOUTUBE, DownloadError, Site, parse_link, site_of
 
 LADDER = [144, 240, 360, 480, 720, 1080, 1440, 2160]  # H.264 tops out around 4K
@@ -24,8 +25,8 @@ _FORMAT_FIELDS = {"url", "ext", "format_id", "protocol", "vcodec", "acodec", "wi
 
 
 def _base_args() -> list:
-    # Ignore config files and plugins from elsewhere on the PC: either could run other code.
-    return [paths.YTDLP, "--ignore-config", "--no-plugin-dirs", "--no-playlist", "--no-cache-dir",
+    # Ignore config files and plugins from elsewhere on the computer: either could run other code.
+    return [paths.ytdlp(), "--ignore-config", "--no-plugin-dirs", "--no-playlist", "--no-cache-dir",
             "--encoding", "utf-8", "--no-colors", "--socket-timeout", "20",
             "--js-runtimes", f"deno:{paths.DENO}", "--ffmpeg-location", paths.BIN_DIR]
 
@@ -52,7 +53,7 @@ ERRORS = [
     (r"video unavailable|has been removed|no longer available|been terminated|currently unavailable|not found|HTTP Error 4(04|10)",
      "This video is unavailable. It may have been removed, or the link may be wrong.", "error"),
     (r"HTTP Error 429|too many requests", "{site} is limiting requests right now. Wait a few minutes, then try again.", "limit"),
-    (r"getaddrinfo|timed out|connection (was )?(reset|refused|aborted)|unreachable|temporary failure",
+    (r"getaddrinfo|nodename nor servname|timed out|connection (was )?(reset|refused|aborted)|unreachable|temporary failure",
      "Couldn’t reach {site}. Check the link and your internet connection, then try again.", "network"),
     (r"HTTP Error 403", "{site} refused the request. It may only allow its own player.", "error"),
     (r"no space left", "The disk is full. Free some space and try again.", "error"),
@@ -241,15 +242,12 @@ def _plain_tracks(info: dict) -> list[dict]:
 
 
 def language_name(code: str) -> str:
-    """Windows' English name for a language code such as "pt-BR", or nothing if it has none."""
+    """The English name for a language code such as "pt-BR", or nothing if there is none."""
     code = re.sub(r"[-_]?x[-_]auto.*$", "", code).replace("_", "-")
     code = _TWO_LETTERS.get(code.lower(), code)
     if not re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}", code):
         return ""
-    out, english = ctypes.create_unicode_buffer(128), 0x1001 if "-" not in code else 0x72
-    if not ctypes.windll.kernel32.GetLocaleInfoEx(code, english, out, len(out)):
-        return ""
-    return "" if out.value.lower().startswith(("unknown", code.lower() + " ")) or out.value == code else out.value
+    return system.language_name(code)
 
 
 def _label(fmt: dict) -> int:
@@ -390,7 +388,7 @@ def fetch_media(info_file: Path, formats: list[dict], folder: Path, site: Site, 
 
 def known_sites() -> list[str]:
     """The name of every site the installed yt-dlp says it can read, without the ones it lists as broken."""
-    lines = proc.run([paths.YTDLP, "--ignore-config", "--no-plugin-dirs", "--list-extractors"], timeout=60).stdout
+    lines = proc.run([paths.ytdlp(), "--ignore-config", "--no-plugin-dirs", "--list-extractors"], timeout=60).stdout
     names = {}
     for line in lines.splitlines():
         if "CURRENTLY BROKEN" not in line and (name := line.split(":")[0].strip()) not in ("", "generic"):
@@ -400,20 +398,36 @@ def known_sites() -> list[str]:
 
 def downloader_version() -> str:
     try:
-        return proc.run([paths.YTDLP, "--ignore-config", "--version"], timeout=60).stdout.strip()
+        return proc.run([paths.ytdlp(), "--ignore-config", "--version"], timeout=60).stdout.strip()
     except (OSError, TimeoutError):
         return "missing"
 
 
 def update_downloader() -> str:
     """yt-dlp fetches its own release from GitHub over HTTPS and checks its published checksum."""
-    command = [paths.YTDLP, "--ignore-config", "--no-plugin-dirs", "--update-to", "stable"]
-    if paths.can_change(paths.BIN_DIR):
-        code = proc.run(command, timeout=300).code
+    options = ["--ignore-config", "--no-plugin-dirs", "--update-to", "stable"]
+    if system.MAC:
+        code = _update_a_copy(options)
+    elif system.can_change(paths.BIN_DIR):
+        code = proc.run([paths.YTDLP, *options], timeout=300).code
     else:  # installed in Program Files: Windows asks first
-        code = proc.run_as_administrator(command, timeout=300)
+        code = system.run_as_administrator([paths.YTDLP, *options], timeout=300)
         if code is None:
             raise DownloadError("Windows needs your permission to update the downloader. Press Update again and choose Yes.", "permission")
     if code:
         raise DownloadError("The update didn't finish. Check your internet connection and try again.", "network")
     return downloader_version()
+
+
+def _update_a_copy(options) -> int:
+    """Leaves the one in use alone until the new one is complete."""
+    paths.UPDATED_YTDLP.parent.mkdir(parents=True, exist_ok=True)
+    copy = paths.UPDATED_YTDLP.with_name("yt-dlp-unfinished")
+    try:
+        shutil.copy2(paths.ytdlp(), copy)
+        code = proc.run([copy, *options], timeout=300).code
+        if not code:
+            os.replace(copy, paths.UPDATED_YTDLP)
+        return code
+    finally:
+        copy.unlink(missing_ok=True)

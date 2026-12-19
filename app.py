@@ -1,18 +1,26 @@
 """Framekeep's window."""
-import ctypes
 import os
 import sys
+import time
 
 import webview
 
-from engine import APP_NAME, paths, signin
+from engine import APP_NAME, paths, signin, system
 from engine.api import Api
 
-ALREADY_EXISTS = 183
 BACK, TEXT = 0x1F1F1F, 0xF3F3F3  # --room and --ink in ui/style.css
+
+if system.MAC:
+    from engine import mac_window
+else:
+    import ctypes
+
+    ALREADY_EXISTS = 183
 
 
 def already_running() -> bool:
+    if system.MAC:
+        return mac_window.already_running()
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     already_running.handle = kernel32.CreateMutexW(None, False, f"Local\\{APP_NAME}-running")
     if ctypes.get_last_error() != ALREADY_EXISTS:
@@ -32,7 +40,7 @@ def main():
         sys.stdout = sys.stderr = open(os.devnull, "w")
     webview.settings["ALLOW_FILE_URLS"] = False
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
-    webview.settings["SHOW_DEFAULT_MENUS"] = False
+    webview.settings["SHOW_DEFAULT_MENUS"] = system.MAC  # where the menu bar is what makes ⌘C and ⌘V work
 
     api = Api()
     window = webview.create_window(APP_NAME, (paths.UI_DIR / "index.html").as_uri(), js_api=api,
@@ -40,18 +48,31 @@ def main():
     api._window, api._signin = window, signin
 
     def colour_title_bar():
+        if system.MAC:
+            mac_window.fit_to_screen(window)
+            return mac_window.colour_title_bar(window, BACK)
         bgr = lambda rgb: (rgb & 0xFF) << 16 | rgb & 0xFF00 | rgb >> 16
         handle = window.native.Handle.ToInt64()
         for attribute, value in ((20, 1), (35, bgr(BACK)), (36, bgr(TEXT))):
             ctypes.windll.dwmapi.DwmSetWindowAttribute(
                 ctypes.c_void_p(handle), attribute, ctypes.byref(ctypes.c_int(value)), 4)
 
+    def stop_anyway() -> bool:
+        if system.MAC:
+            return mac_window.confirm("Downloads are still running. Quit Framekeep and stop them?", "Stop and quit", "Keep downloading")
+        return window.create_confirmation_dialog("Downloads are still running", "Close Framekeep and stop them?")
+
     def closing():
-        if api._queue.busy() and not window.create_confirmation_dialog(
-                "Downloads are still running", "Close Framekeep and stop them?"):
+        if api._queue.busy() and not stop_anyway():
             return False
         api._queue.stop_all()
         signin.close()
+        if system.MAC:  # Quit ends the app right after this, so the tidying up can't wait until later
+            api._lookup.set()
+            deadline = time.time() + 3
+            while api._queue.busy() and time.time() < deadline:
+                time.sleep(0.05)
+            api._queue.wipe()
 
     window.events.before_show += colour_title_bar
     window.events.closing += closing

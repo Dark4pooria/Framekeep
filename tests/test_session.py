@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from engine import paths, session
+from engine import paths, session, system
 from engine.sites import BILIBILI, YOUTUBE, Site
 
 LOGIN = {"name": "LOGIN_INFO", "value": "s3cret", "domain": ".youtube.com", "path": "/", "secure": True,
@@ -18,6 +18,13 @@ class SessionTests(unittest.TestCase):
         p = mock.patch.object(paths, "DATA_DIR", self.dir)
         p.start()
         self.addCleanup(p.stop)
+        if system.MAC:  # never touch the real app's sign-ins
+            from engine import mac
+            p = mock.patch.object(mac, "KEYCHAIN", "Framekeep tests")
+            p.start()
+            self.addCleanup(p.stop)
+            for site in (YOUTUBE, BILIBILI, Site("example.com", "example.com")):
+                self.addCleanup(session.clear, site)
 
     def test_only_youtube_cookies_are_kept(self):
         text = session.to_netscape([LOGIN, {**LOGIN, "domain": ".google.com"}, {**LOGIN, "domain": "notyoutube.com"},
@@ -25,17 +32,27 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(text.splitlines()[1:],
                          ["#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t2000000000\tLOGIN_INFO\ts3cret"])
 
-    def test_saved_file_is_encrypted(self):
+    def test_the_sign_in_is_never_kept_in_a_readable_file(self):
         session.save(session.to_netscape([LOGIN], YOUTUBE), YOUTUBE)
-        self.assertNotIn(b"s3cret", (self.dir / "session-youtube.bin").read_bytes())
+        self.assertEqual([p.name for p in self.dir.iterdir()], [] if system.MAC else ["session-youtube.bin"])
+        for file in self.dir.iterdir():
+            self.assertNotIn(b"s3cret", file.read_bytes())
         self.assertIn("s3cret", session.load(YOUTUBE))
+
+    def test_signing_out_forgets_it(self):
+        session.save(session.to_netscape([LOGIN], YOUTUBE), YOUTUBE)
+        self.assertTrue(session.signed_in(YOUTUBE))
+        session.clear(YOUTUBE)
+        session.clear(YOUTUBE)  # nothing left to forget
+        self.assertFalse(session.signed_in(YOUTUBE))
+        self.assertIsNone(session.load(YOUTUBE))
 
     def test_plain_file_is_deleted_even_after_an_error(self):
         session.save(session.to_netscape([LOGIN], YOUTUBE), YOUTUBE)
         with self.assertRaises(RuntimeError), session.cookie_args(self.dir, YOUTUBE) as args:
             self.assertTrue(Path(args[1]).exists())
             raise RuntimeError
-        self.assertEqual([p.name for p in self.dir.iterdir()], ["session-youtube.bin"])
+        self.assertEqual(list(self.dir.glob("*.txt")), [])
 
     def test_renewed_cookies_are_kept_and_signed_out_ones_are_not(self):
         session.save(session.to_netscape([LOGIN], YOUTUBE), YOUTUBE)

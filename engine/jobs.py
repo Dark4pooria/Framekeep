@@ -11,7 +11,7 @@ import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import downloader, encoder, paths, proc, subtitles
+from . import downloader, encoder, paths, proc, subtitles, system
 from .sites import DownloadError, Site, site_of
 
 LINKS_EXPIRE = 60 * 60  # download links last two hours on BiliBili, six on YouTube; refresh well before
@@ -19,16 +19,20 @@ ACTIVE = {"waiting", "downloading", "ready", "burning"}
 RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{d}{n}" for d in ("COM", "LPT") for n in range(1, 10))}
 
 
-def file_name(title: str, language: str | None) -> str:
-    """A name Windows accepts, built from the video's title."""
-    def clean(text):
-        text = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]', " ", text)
-        return " ".join(text.split())
+NAME_SIZE = 230  # bytes: a Mac allows 255, and " - unfinished 12.mp4" needs some
 
-    stem = clean(title)[:120].strip(" .") or "Video"
+
+def file_name(title: str, language: str | None) -> str:
+    """A name Windows and macOS accept, built from the video's title."""
+    def clean(text, letters, size):
+        text = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]', " ", text)
+        return " ".join(text.split())[:letters].encode(errors="ignore")[:size].decode(errors="ignore")
+
+    ending = f" [{clean(language, 40, 80)}]" if language else ""
+    stem = clean(title, 120, NAME_SIZE - len(ending.encode())).strip(" .") or "Video"
     if stem.split(".")[0].upper() in RESERVED:
         stem = "_" + stem
-    return f"{stem} [{clean(language)[:40]}]" if language else stem
+    return stem + ending
 
 
 def move_into_place(part: Path, folder: Path, stem: str, kind: str = "mp4") -> Path:
@@ -36,9 +40,14 @@ def move_into_place(part: Path, folder: Path, stem: str, kind: str = "mp4") -> P
     for n in itertools.count(1):
         target = folder / (f"{stem}.{kind}" if n == 1 else f"{stem} ({n}).{kind}")
         try:
-            return part.rename(target)
+            target.touch(exist_ok=False)  # claims the name, as a Mac would rename over another file without a word
         except FileExistsError:
             continue
+        try:
+            return part.replace(target)
+        except OSError:
+            target.unlink(missing_ok=True)
+            raise
 
 
 @dataclass
@@ -236,7 +245,7 @@ class Queue:
     def _encode_error(stderr):
         if "no space left" in stderr.lower():
             return "The disk is full. Free some space and try again."
-        if "permission denied" in stderr.lower():
-            return "Windows won’t let Framekeep save in that folder. Choose another folder and try again."
+        if re.search("permission denied|operation not permitted", stderr, re.I):
+            return f"{system.NAME} won’t let Framekeep save in that folder. Choose another folder and try again."
         last = (stderr.strip().splitlines() or ["no details"])[-1][:200]
         return f"The file couldn’t be saved. (Details: {last})"

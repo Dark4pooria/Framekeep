@@ -1,5 +1,6 @@
 import unittest
 
+from engine import system
 from engine.subtitles import Cue, parse_json3, parse_srt, to_ass
 
 
@@ -49,10 +50,16 @@ class AssTests(unittest.TestCase):
     def test_caption_text_cannot_inject_styling(self):
         self.assertTrue(self.line("{\\b1}x").endswith(",,\\{\\\u2060b1\\}x"))
 
+    @unittest.skipUnless(system.MAC, "Windows finds these fonts by itself")
+    def test_chinese_japanese_and_emoji_on_a_mac(self):
+        self.assertTrue(self.line("Hi 😀 你好，世界").endswith(",,Hi {\\fnHiraginoSansGB-W6}你好，世界{\\fn}"))
+        self.assertTrue(self.line("漢字です").endswith(",,{\\fnHiraginoSans-W6}漢字です{\\fn}"))
+        self.assertTrue(self.line("سلام ♪ é ❤\ufe0f ⭐").endswith(",,سلام ♪ é ❤"))
+
     def test_vertical_video_sizes_text_from_the_short_side(self):
         wide, tall = to_ass([], 1920, 1080), to_ass([], 1080, 1920)
-        self.assertIn("Segoe UI Semibold,58,", wide)
-        self.assertIn("Segoe UI Semibold,58,", tall)
+        self.assertIn(f"{system.SUBTITLE_FONT},58,", wide)
+        self.assertIn(f"{system.SUBTITLE_FONT},58,", tall)
 
     def test_position(self):
         self.assertIn(",8,134,134,59,-1", to_ass([], 1920, 1080, position="top"))

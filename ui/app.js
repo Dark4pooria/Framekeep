@@ -5,9 +5,9 @@ const GROUPS = [["uploaded", "Made for this video"], ["auto", "Auto-generated"],
 const ALSO_CALLED = { fa: "farsi", zh: "mandarin cantonese", es: "castilian", fil: "tagalog" }; // extra search words
 const ACCOUNTS = { youtube: "YouTube", bilibili: "BiliBili" };
 const ACTIVE = new Set(["waiting", "downloading", "ready", "burning"]);
-const ICON = { play: "\uE768", close: "\uE711", folder: "\uE838", again: "\uE72C" };
+const SVG = "http://www.w3.org/2000/svg";
 
-let settings = {}, video = null, track = null, listing = null, state = { jobs: [] }, timer = 0, lookup = 0;
+let settings = {}, mac = false, video = null, track = null, listing = null, state = { jobs: [] }, timer = 0, lookup = 0;
 const pictures = new Map(); // video ID -> small picture, for the downloads strip
 
 /* Talking to the app */
@@ -38,7 +38,14 @@ function make(tag, props = {}, ...children) {
   el.append(...children);
   return el;
 }
-const icon = (name) => { const i = make("i", { className: "icon", textContent: ICON[name] }); i.ariaHidden = "true"; return i; };
+function icon(name) { // drawn in index.html
+  const svg = document.createElementNS(SVG, "svg"), use = document.createElementNS(SVG, "use");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", `#icon-${name}`);
+  svg.append(use);
+  return svg;
+}
 const clock = (s) => [s >= 3600 && Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s % 60)]
   .filter((n) => n !== false).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":");
 const qualityName = (h) => (h === 2160 ? "4K" : h ? `${h}p` : "Original");
@@ -384,7 +391,7 @@ function drawAccounts() {
   for (const [key, name] of Object.entries(ACCOUNTS)) {
     $(`${key}-account`).textContent = signedIn[key] ? "Sign out" : "Sign in";
     $(`${key}-text`).textContent = signedIn[key]
-      ? `Signed in. Only the ${name} session is kept, encrypted for your Windows account.` : SIGNED_OUT[key];
+      ? `Signed in. Only the ${name} session is kept, ${mac ? "in your Mac’s Keychain" : "encrypted for your Windows account"}.` : SIGNED_OUT[key];
   }
   const best = video?.qualities[0]?.height, limited = video?.site === "bilibili" && best < 720;
   $("quality-note").hidden = !limited;
@@ -416,8 +423,8 @@ async function openSettings() {
   const about = await ask("about");
   $("downloader-text").textContent = `Version ${about.downloader}. Update it if links stop working.`;
   $("encoder-text").textContent = about.gpu
-    ? "Adding subtitles and changing formats runs on your NVIDIA graphics card, so the rest of the PC stays free."
-    : "No usable NVIDIA card was found, so converting runs on the processor, limited to a quarter of it.";
+    ? `Adding subtitles and changing formats runs on ${mac ? "your Mac’s video engine, so the rest of the Mac" : "your NVIDIA graphics card, so the rest of the PC"} stays free.`
+    : `No usable ${mac ? "video engine" : "NVIDIA card"} was found, so converting runs on the processor, limited to a quarter of it.`;
 }
 
 /* Sites tried with real links. The search covers everything the downloader knows. */
@@ -501,12 +508,13 @@ $("update").addEventListener("click", async () => {
 new ResizeObserver(drawReel).observe($("reel"));
 
 function drawFolder() {
-  $("folder").textContent = settings.folder.split("\\").filter(Boolean).at(-1);
+  $("folder").textContent = settings.folder.split(mac ? "/" : "\\").filter(Boolean).at(-1);
   $("change-folder").title = settings.folder;
 }
 
 attempt(async () => {
-  settings = (await ask("start")).settings;
+  ({ settings, mac } = await ask("start"));
+  document.documentElement.classList.toggle("mac", mac);
   $("usual").replaceChildren(...[2160, 1440, 1080, 720, 480, 360].map((h) => new Option(qualityName(h), h)));
   drawFolder();
   for (const name of ["size", "position"]) document.querySelector(`[name=${name}][value=${settings[name]}]`).checked = true;

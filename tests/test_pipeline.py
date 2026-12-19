@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from engine import encoder, jobs, paths
+from engine import encoder, jobs, paths, system
 
 CUES = {"events": [{"tStartMs": 0, "dDurationMs": 2900, "segs": [{"utf8": "Hello"}]}]}
 
@@ -21,6 +21,21 @@ class NameTests(unittest.TestCase):
                                 ("../../evil", ".. .. evil"), ("سلام دنیا", "سلام دنیا"), ("x" * 300, "x" * 120)):
             self.assertEqual(jobs.file_name(title, None), expected.strip(" ."), title)
         self.assertEqual(jobs.file_name("T", "English (US)"), "T [English (US)]")
+
+    def test_the_longest_names_can_be_saved(self):
+        with tempfile.TemporaryDirectory() as d:
+            for letter in ("x", "س", "世", "😀"):
+                part = Path(d) / f"{jobs.file_name(letter * 300, letter * 60)} - unfinished 100.mp4"
+                part.touch()
+                self.assertTrue(jobs.move_into_place(part, Path(d), jobs.file_name(letter * 300, letter * 60)).is_file())
+
+    def test_a_file_that_is_already_there_is_never_replaced(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "A.mp4").write_text("old")
+            (Path(d) / "part").write_text("new")
+            made = jobs.move_into_place(Path(d) / "part", Path(d), "A")
+            self.assertEqual((made.name, made.read_text(), (Path(d) / "A.mp4").read_text()), ("A (2).mp4", "new", "old"))
+            self.assertFalse((Path(d) / "part").exists())
 
 
 class EncoderTests(unittest.TestCase):
@@ -129,7 +144,7 @@ class PipelineTests(unittest.TestCase):
 
         def broken_card(*a, gpu, **kw):
             args = real(*a, gpu=gpu, **kw)
-            return [x if x != "h264_nvenc" else "no_such_encoder" for x in args]
+            return [x if x != system.GPU_ENCODER else "no_such_encoder" for x in args]
 
         with mock.patch.object(encoder, "build_args", broken_card):
             job = self.job()

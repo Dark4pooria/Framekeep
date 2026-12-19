@@ -1,43 +1,20 @@
-"""The saved sign-ins, one file per site.
+"""The saved sign-ins, one per site.
 
 Only the site's own cookies are kept, never those of a Google account used to sign in.
-They are encrypted with Windows DPAPI, so only this Windows user on this PC can read them. yt-dlp needs a
-plain file, so one is written for the length of a single run and then deleted.
+Windows keeps them in a file only this Windows user on this PC can read, and a Mac in the
+person's Keychain. yt-dlp needs a plain file, so one is written for the length of a single
+run and then deleted.
 """
 import contextlib
-import ctypes
-import os
 import threading
 import time
-from ctypes import wintypes
 from pathlib import Path
 
-from . import APP_NAME, paths
+from . import paths, system
 from .sites import Site
 
 _HEADER = "# Netscape HTTP Cookie File\n"
 _lock = threading.Lock()
-
-
-class _Blob(ctypes.Structure):
-    _fields_ = [("size", wintypes.DWORD), ("data", ctypes.POINTER(ctypes.c_char))]
-
-
-def _dpapi(name: str, data: bytes) -> bytes:
-    def blob(raw):
-        return _Blob(len(raw), ctypes.cast(ctypes.create_string_buffer(raw, len(raw)), ctypes.POINTER(ctypes.c_char)))
-
-    source, entropy, out = blob(data), blob(APP_NAME.encode()), _Blob()
-    no_prompt = 1
-    call = getattr(ctypes.WinDLL("crypt32", use_last_error=True), name)
-    if not call(ctypes.byref(source), None, ctypes.byref(entropy), None, None, no_prompt, ctypes.byref(out)):
-        raise ctypes.WinError(ctypes.get_last_error())
-    try:
-        return ctypes.string_at(out.data, out.size)
-    finally:
-        free = ctypes.windll.kernel32.LocalFree
-        free.argtypes = [ctypes.c_void_p]
-        free(out.data)
 
 
 def _file(site: Site) -> Path:
@@ -69,28 +46,24 @@ def _has_login(text: str, site: Site) -> bool:
 
 
 def signed_in(site: Site) -> bool:
-    return bool(site.signin_page) and _file(site).exists()
+    return bool(site.signin_page) and system.has_secret(_file(site))
 
 
 def save(text: str, site: Site) -> None:
     with _lock:
-        file = _file(site)
-        file.parent.mkdir(parents=True, exist_ok=True)
-        tmp = file.with_suffix(".new")
-        tmp.write_bytes(_dpapi("CryptProtectData", text.encode()))
-        os.replace(tmp, file)
+        system.keep_secret(_file(site), text.encode())
 
 
 def load(site: Site) -> str | None:
     try:
-        return _dpapi("CryptUnprotectData", _file(site).read_bytes()).decode()
+        return system.read_secret(_file(site)).decode()
     except (OSError, UnicodeDecodeError):
         return None
 
 
 def clear(site: Site) -> None:
     with _lock:
-        _file(site).unlink(missing_ok=True)
+        system.forget_secret(_file(site))
 
 
 @contextlib.contextmanager

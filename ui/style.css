@@ -12,8 +12,12 @@
   --alert: #ffb4a8;
   --text: "Segoe UI Variable Text", "Segoe UI", sans-serif;
   --display: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --subtitle: "Segoe UI Semibold", "Segoe UI", sans-serif;
+  --subtitle-weight: 600;
+  --subtitle-line: 1.33;
   color-scheme: dark;
 }
+.mac { --text: system-ui; --display: system-ui; --subtitle: "Helvetica Neue"; --subtitle-weight: 700; --subtitle-line: 1.19; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
@@ -26,7 +30,7 @@ body {
 h1, h2 { font-family: var(--display); font-weight: 600; line-height: 1.25; letter-spacing: -.01em; }
 h3 { font-size: 14px; font-weight: 600; }
 button, input, select { color: inherit; font: inherit; }
-.icon { font: normal 16px/1 "Segoe Fluent Icons", "Segoe MDL2 Assets"; }
+.icon { flex: none; width: 1em; height: 1em; font-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border: 0;
@@ -106,10 +110,10 @@ h1:focus { outline: none; }
 .frame { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 10px; background: #000; container-type: size; }
 .frame img, .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* Same proportions as the burned-in text (engine/subtitles.py). Subtitle files measure the
-   whole line, so the letter size is that divided by Segoe UI's 1.33 line height. */
+   whole line, so the letter size is that divided by the font's own line height. */
 .caption {
   position: absolute; left: 7%; right: 7%; bottom: 5.5%; color: #fff; text-align: center;
-  font: 600 calc(var(--share, 5.4) * 1cqmin / 1.33) / 1.33 "Segoe UI Semibold", "Segoe UI", sans-serif;
+  font: var(--subtitle-weight) calc(var(--share, 5.4) * 1cqmin / var(--subtitle-line)) / var(--subtitle-line) var(--subtitle);
   -webkit-text-stroke: .19em #101010; paint-order: stroke fill;
 }
 .tall .caption { bottom: 12%; }

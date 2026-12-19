@@ -82,7 +82,7 @@ def host_of(url: str) -> str:
 
 
 def is_public(host: str) -> bool:
-    """A website's name, never this PC or something on the home network."""
+    """A website's name, never this computer or something on the home network."""
     try:
         ipaddress.ip_address(host)
         return False

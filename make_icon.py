@@ -1,5 +1,6 @@
-"""Draw the app icon (a film frame filled with its film's colours) to icon.ico."""
+"""Draw the app icon (a film frame filled with its film's colours) to icon.ico, or to the .icns file named for a Mac."""
 import struct
+import sys
 import zlib
 from pathlib import Path
 
@@ -21,8 +22,15 @@ def colour(x, y):
     return next(colour for end, colour in STRIPES if x * 32 <= end)
 
 
-def png(size):
-    grid = 4 if size >= 128 else 8  # samples per pixel side, for smooth edges
+def mac_colour(x, y):
+    """The same on a Mac, whose icons are all rounded squares with room around them."""
+    if not rounded(x, y, 0.1, 0.1, 0.9, 0.9, 0.18):
+        return None
+    return next(colour for end, colour in STRIPES if (x - 0.1) / 0.8 * 32 <= end + 1e-6)
+
+
+def png(size, colour=colour):
+    grid = 8 if size < 128 else 4 if size < 512 else 2  # samples per pixel side, for smooth edges
     rows = bytearray()
     for py in range(size):
         rows.append(0)
@@ -39,7 +47,17 @@ def png(size):
             + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
 
 
+def mac_icon():
+    pictures = {size: png(size, mac_colour) for size in (32, 64, 128, 256, 512, 1024)}
+    names = (("ic11", 32), ("ic12", 64), ("ic07", 128), ("ic13", 256), ("ic08", 256), ("ic14", 512), ("ic09", 512), ("ic10", 1024))
+    body = b"".join(name.encode() + struct.pack(">I", len(pictures[size]) + 8) + pictures[size] for name, size in names)
+    return b"icns" + struct.pack(">I", len(body) + 8) + body
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        Path(sys.argv[1]).write_bytes(mac_icon())
+        sys.exit()
     sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
     images = [png(s) for s in sizes]
     offset, header = 6 + 16 * len(sizes), struct.pack("<HHH", 0, 1, len(sizes))

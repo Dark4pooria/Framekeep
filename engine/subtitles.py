@@ -3,10 +3,11 @@ import html
 import re
 from dataclasses import dataclass
 
+from . import system
+
 # Text height as a share of the video's short side, so vertical videos fit too.
 SIZES = {"small": 0.042, "medium": 0.054, "large": 0.070}
 POSITIONS = {"bottom": 2, "top": 8}  # ASS numpad alignment
-FONT = "Segoe UI Semibold"  # libass falls back to other Windows fonts per script
 
 
 @dataclass
@@ -87,11 +88,12 @@ def to_ass(cues: list[Cue], width: int, height: int, size: str = "medium", posit
     vertical = round(height * (0.055 if width >= height else 0.12))
     # Encoding -1 lets libass pick the direction per line (Arabic, Persian, Hebrew).
     style = (
-        f"Style: Default,{FONT},{font},&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,"
-        f"0,0,0,0,100,100,0,0,1,{outline:.1f},{outline * 0.45:.1f},{POSITIONS[position]},{side},{side},{vertical},-1"
+        f"Style: Default,{system.SUBTITLE_FONT},{font},&H00FFFFFF,&H00FFFFFF,&H00101010,&H80000000,"
+        f"{system.SUBTITLE_BOLD},0,0,0,100,100,0,0,1,{outline:.1f},{outline * 0.45:.1f},{POSITIONS[position]},{side},{side},{vertical},-1"
     )
+    in_font = system.font_chooser("".join(c.text for c in cues))
     events = "\n".join(
-        f"Dialogue: 0,{_time(c.start)},{_time(c.end)},Default,,0,0,0,,{_escape(c.text)}" for c in cues
+        f"Dialogue: 0,{_time(c.start)},{_time(c.end)},Default,,0,0,0,,{in_font(_escape(c.text))}" for c in cues
     )
     return (
         "[Script Info]\nScriptType: v4.00+\n"

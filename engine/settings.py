@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 
-from . import downloader, paths, subtitles
+from . import downloader, paths, subtitles, system
 
 DEFAULTS = {"folder": "", "size": "medium", "position": "bottom", "quality": 1080, "language": "", "kind": ""}
 
@@ -27,7 +27,7 @@ def load() -> dict:
         saved = {}
     out = {k: saved[k] if k in saved and _valid(k, saved[k]) else v for k, v in DEFAULTS.items()}
     if not out["folder"] or not Path(out["folder"]).is_dir():
-        out["folder"] = str(paths.videos_folder())
+        out["folder"] = str(system.videos_folder())
     return out
 
 

@@ -1,11 +1,12 @@
 import ctypes
 import json
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from engine import downloader, session
+from engine import downloader, paths, session, system
 from engine.downloader import explain, list_qualities, list_tracks, pick_formats, probe
 from engine.sites import BILIBILI, YOUTUBE, DownloadError, Site, parse_link, site_of
 
@@ -275,11 +276,12 @@ class ErrorTests(unittest.TestCase):
         self.assertIn("Odd thing", str(explain(f"ERROR: [youtube] {ID}: Odd thing; please report this", YOUTUBE)))
 
 
-class UpdateTests(unittest.TestCase):
+@unittest.skipIf(system.MAC, "a Mac updates a copy instead")
+class WindowsUpdateTests(unittest.TestCase):
     def update(self, protected, code):
-        with mock.patch.object(downloader.paths, "can_change", return_value=not protected), \
+        with mock.patch.object(system, "can_change", return_value=not protected, create=True), \
              mock.patch.object(downloader.proc, "run", return_value=mock.Mock(code=code, stdout="2026.12.12")) as run, \
-             mock.patch.object(downloader.proc, "run_as_administrator", return_value=code) as asked:
+             mock.patch.object(system, "run_as_administrator", return_value=code, create=True) as asked:
             try:
                 return downloader.update_downloader(), asked.called
             except DownloadError as e:
@@ -294,11 +296,46 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(self.update(protected=True, code=1), ("network", True))
 
     def test_an_ordinary_folder_can_be_changed(self):
-        self.assertTrue(downloader.paths.can_change(Path(__file__).parent))
+        self.assertTrue(system.can_change(Path(__file__).parent))
 
-    @unittest.skipIf(ctypes.windll.shell32.IsUserAnAdmin(), "an administrator can change it")
+    @unittest.skipIf(system.MAC or ctypes.windll.shell32.IsUserAnAdmin(), "an administrator can change it")
     def test_program_files_is_protected(self):
-        self.assertFalse(downloader.paths.can_change(Path(os.environ["ProgramFiles"])))
+        self.assertFalse(system.can_change(Path(os.environ["ProgramFiles"])))
+
+
+@unittest.skipUnless(system.MAC, "Windows updates it in place")
+class MacUpdateTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.own, self.updated = Path(tmp.name) / "yt-dlp", Path(tmp.name) / "data" / "yt-dlp"
+        self.own.write_text("own")
+        os.utime(self.own, (1000, 1000))
+        for name, value in (("YTDLP", self.own), ("UPDATED_YTDLP", self.updated)):
+            p = mock.patch.object(paths, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def update(self, code, writes):
+        def run(args, **kw):
+            if "--update-to" in args and writes:
+                Path(args[0]).write_text("newer")
+            return mock.Mock(code=code, stdout="2026.12.12")
+
+        with mock.patch.object(downloader.proc, "run", run):
+            return downloader.update_downloader()
+
+    def test_the_app_itself_is_never_changed(self):
+        self.update(0, writes=True)
+        self.assertEqual((self.own.read_text(), paths.ytdlp().read_text()), ("own", "newer"))
+        os.utime(self.own, (4e9, 4e9))  # a later Framekeep brings a newer one
+        self.assertEqual(paths.ytdlp(), self.own)
+
+    def test_a_failed_update_changes_nothing(self):
+        with self.assertRaises(DownloadError):
+            self.update(1, writes=True)
+        self.assertEqual(paths.ytdlp(), self.own)
+        self.assertEqual(list(self.updated.parent.iterdir()), [])
 
 
 if __name__ == "__main__":

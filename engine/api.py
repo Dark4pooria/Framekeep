@@ -1,17 +1,13 @@
 """What the interface can ask for. Every answer is {"ok": ..., "data" or "error": ...}."""
-import ctypes
 import functools
-import os
 import shutil
-import subprocess
 import tempfile
 import threading
 import time
 import traceback
-from ctypes import wintypes
 from pathlib import Path
 
-from . import VERSION, downloader, encoder, jobs, paths, session, settings, thumbs
+from . import VERSION, downloader, encoder, jobs, paths, session, settings, system, thumbs
 from .sites import ACCOUNTS, DownloadError, parse_link, site_of
 
 
@@ -26,26 +22,6 @@ def _answer(method):
             traceback.print_exc()
             return {"ok": False, "error": {"code": "error", "message": f"Something went wrong: {e}"}}
     return wrapped
-
-
-def _clipboard_text() -> str:
-    u32, k32 = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
-    u32.GetClipboardData.restype = wintypes.HANDLE
-    k32.GlobalLock.restype, k32.GlobalLock.argtypes = ctypes.c_void_p, [wintypes.HANDLE]
-    k32.GlobalUnlock.argtypes = [wintypes.HANDLE]
-    if not u32.OpenClipboard(None):
-        return ""
-    try:
-        handle = u32.GetClipboardData(13)  # CF_UNICODETEXT
-        address = handle and k32.GlobalLock(handle)
-        if not address:
-            return ""
-        try:
-            return ctypes.wstring_at(address)[:2000]
-        finally:
-            k32.GlobalUnlock(handle)
-    finally:
-        u32.CloseClipboard()
 
 
 class Api:
@@ -63,7 +39,7 @@ class Api:
 
     @_answer
     def start(self):
-        return {"settings": settings.load(), "app_version": VERSION}
+        return {"settings": settings.load(), "app_version": VERSION, "mac": system.MAC}
 
     @_answer
     def about(self):
@@ -81,7 +57,7 @@ class Api:
 
     @_answer
     def clipboard(self):
-        return _clipboard_text().strip()
+        return system.clipboard_text().strip()
 
     @_answer
     def look_up(self, link, item=0):
@@ -158,11 +134,11 @@ class Api:
 
     @_answer
     def play(self, job_id):
-        os.startfile(self._finished(job_id))
+        system.open_file(self._finished(job_id))
 
     @_answer
     def show_in_folder(self, job_id):
-        subprocess.Popen(f'explorer.exe /select,"{self._finished(job_id)}"')  # file names can't contain quotes
+        system.show_file(self._finished(job_id))
 
     def _finished(self, job_id) -> Path:
         path = self._queue.jobs[int(job_id)].output

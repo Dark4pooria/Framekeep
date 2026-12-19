@@ -1,15 +1,15 @@
-"""Make the finished file with FFmpeg, on the NVIDIA card when there is one."""
+"""Make the finished file with FFmpeg, on the NVIDIA card or the Mac's video engine when there is one."""
 import functools
 import os
 import re
 from dataclasses import dataclass
 
-from . import paths, proc
+from . import paths, proc, system
 
-# Leave most of the PC free when there is no graphics card to lean on.
+# Leave most of the computer free when there is no such hardware to lean on.
 CPU_THREADS = max(1, (os.cpu_count() or 4) // 4)
 # Only ever open local files holding real video or sound. Anything else a site sends, such as a
-# playlist that points at other files on this PC, is refused.
+# playlist that points at other files on this computer, is refused.
 SAFE_INPUT = ["-protocol_whitelist", "file", "-format_whitelist",
               "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mpegts,flv,live_flv,avi,asf,mpeg,ogg,mp3,aac,flac,wav"]
 
@@ -52,7 +52,7 @@ def gpu_available() -> bool:
     """Encode a few blank frames to prove the card and driver really work."""
     try:
         return proc.run_steady([paths.FFMPEG, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
-                         "-i", "color=black:s=320x240:r=30", "-frames:v", "5", "-c:v", "h264_nvenc", "-f", "null", "-"],
+                         "-i", "color=black:s=320x240:r=30", "-frames:v", "5", "-c:v", system.GPU_ENCODER, "-f", "null", "-"],
                         timeout=30).code == 0
     except (OSError, TimeoutError):
         return False
@@ -74,7 +74,7 @@ def build_args(inputs, output, *, subtitles=None, copy_video=False, copy_audio=F
     args = [paths.FFMPEG, *_START]
     for i, source in enumerate(inputs):
         if i == 0 and not copy_video:
-            args += ["-hwaccel", "cuda"] if gpu else ["-threads", CPU_THREADS]
+            args += ["-hwaccel", system.GPU_DECODER] if gpu else ["-threads", CPU_THREADS]
         args += [*SAFE_INPUT, "-i", source]
     args += ["-map", "0:v:0", "-map", "1:a:0" if len(inputs) > 1 else "0:a:0?", "-map_metadata", "-1"]
     if copy_video:
@@ -87,8 +87,7 @@ def build_args(inputs, output, *, subtitles=None, copy_video=False, copy_audio=F
             filters.append(f"ass={subtitles}")
         args += ["-filter_threads", "2", "-vf", ",".join(filters)]
         if gpu:
-            args += ["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "hq", "-rc", "vbr", "-cq", "24", "-b:v", "0",
-                     "-bf", "3", "-b_ref_mode", "middle", "-rc-lookahead", "20", "-spatial-aq", "1"]
+            args += ["-c:v", system.GPU_ENCODER, *system.GPU_OPTIONS]
         else:
             args += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-threads", CPU_THREADS]
         if source_kbps:

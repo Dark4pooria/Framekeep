@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from engine import paths, settings
+from engine import paths, settings, system
 
 
 class SettingsTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_starts_at_1080p_in_the_videos_folder(self):
         s = settings.load()
-        self.assertEqual((s["quality"], s["folder"]), (1080, str(paths.videos_folder())))
+        self.assertEqual((s["quality"], s["folder"]), (1080, str(system.videos_folder())))
 
     def test_saves_and_ignores_bad_values(self):
         settings.save(quality=1440, size="huge", unknown=1)
@@ -29,7 +29,7 @@ class SettingsTests(unittest.TestCase):
         for text in ("not json", "[]", '{"quality": "big", "folder": "Z:/gone"}'):
             paths.SETTINGS_FILE.write_text(text)
             s = settings.load()
-            self.assertEqual((s["quality"], s["folder"]), (1080, str(paths.videos_folder())))
+            self.assertEqual((s["quality"], s["folder"]), (1080, str(system.videos_folder())))
 
 
 if __name__ == "__main__":

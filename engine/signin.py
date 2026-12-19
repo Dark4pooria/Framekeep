@@ -4,8 +4,8 @@ The window has no access to the app, and the app never reads what is typed in it
 the site reports a signed-in account, that site's cookies are saved (see session.py),
 the window's other cookies are wiped, and it closes.
 
-It runs in a browser engine of its own. Edge's engine sometimes crashes as Google's page
-closes (seen in 2 of 13 tries), and sharing one engine turned the app's own window blank.
+On Windows it runs in a browser engine of its own. Edge's engine sometimes crashes as Google's
+page closes (seen in 2 of 13 tries), and sharing one engine turned the app's own window blank.
 """
 import email.utils
 import shutil
@@ -17,13 +17,16 @@ from pathlib import Path
 
 import webview
 
-from . import paths, session
+from . import paths, session, system
 from .sites import Site
 
 _window = None
 
 
 def _read_cookies(window) -> list[dict]:
+    if system.MAC:
+        from . import mac_window
+        return mac_window.cookies(window)
     out = []
     for jar in window.get_cookies() or []:
         for name, m in jar.items():
@@ -38,7 +41,10 @@ def _read_cookies(window) -> list[dict]:
 
 
 def _create(title: str, page: str, folder: Path):
-    """A window whose engine keeps its files in this folder. A folder of its own means an engine of its own."""
+    """A window whose engine keeps its files in this folder. A folder of its own means an engine of its own.
+    A Mac needs no folder: mac_window.py keeps each window's files in memory."""
+    if system.MAC:
+        return webview.create_window(title, page, width=560, height=820)
     from webview.platforms import winforms
     shared, winforms.cache_dir = winforms.cache_dir, str(folder)
     try:
@@ -60,6 +66,8 @@ def open_window(site: Site, on_signed_in) -> None:
     global _window
     if _window is not None:
         _window.restore()
+        if system.MAC:  # where that only brings a minimised window back, not one behind others
+            _window.show()
         return
     folder = paths.JOBS_DIR / f"sign-in-{uuid.uuid4().hex}"  # this whole place is also emptied at every start
     window = _window = _create(f"Sign in to {site.name}", site.signin_page, folder)
