@@ -8,11 +8,15 @@ import shutil
 import urllib.parse
 from pathlib import Path
 
-from . import paths, proc, session, subtitles, system
-from .sites import BILIBILI, YOUTUBE, DownloadError, Site, parse_link, site_of
+from . import meter, paths, proc, session, subtitles, system
+from .meter import Meter
+from .sites import BILIBILI, YOUTUBE, DownloadError, Site, host_of, parse_link, site_of
 
 LADDER = [144, 240, 360, 480, 720, 1080, 1440, 2160]  # H.264 tops out around 4K
 LIST_LIMIT = 200  # how many videos of a channel or playlist are shown
+AT_ONCE = 8  # pieces of one video fetched at the same time
+PIECE = 5 * 2**20  # bytes
+_YOUTUBE_FILES = "googlevideo.com"  # the servers YouTube keeps its videos on
 _SOUND_TYPES = {"mp3", "m4a", "aac", "ogg", "opus", "oga", "flac", "wav", "weba", "wma", "aiff", "alac"}
 _SUBTITLE_TYPES = {"srt", "vtt", "ttml", "dfxp", "ass", "ssa", "srv1", "srv2", "srv3", "tt"}
 _NOT_SUBTITLES = {"live_chat", "danmaku", "comments", "rechat"}  # viewers' messages
@@ -50,12 +54,12 @@ ERRORS = [
      "This video isn’t available in your country.", "error"),
     (r"drm", "This video is copy-protected, so it can’t be downloaded.", "error"),
     (r"premieres in|will begin in|live event", "This video hasn’t been published yet. Try again once it’s out.", "error"),
-    (r"video unavailable|has been removed|no longer available|been terminated|currently unavailable|not found|HTTP Error 4(04|10)",
+    (r"video unavailable|has been removed|no longer available|been terminated|currently unavailable|(?<!\d) not found|HTTP Error 4(04|10)",
      "This video is unavailable. It may have been removed, or the link may be wrong.", "error"),
     (r"HTTP Error 429|too many requests", "{site} is limiting requests right now. Wait a few minutes, then try again.", "limit"),
     (r"getaddrinfo|nodename nor servname|timed out|connection (was )?(reset|refused|aborted)|unreachable|temporary failure",
      "Couldn’t reach {site}. Check the link and your internet connection, then try again.", "network"),
-    (r"HTTP Error 403", "{site} refused the request. It may only allow its own player.", "error"),
+    (r"HTTP Error 403", "{site} refused the request. It may only allow its own player.", "refused"),
     (r"no space left", "The disk is full. Free some space and try again.", "error"),
 ]
 
@@ -342,47 +346,40 @@ def fetch_subtitles(info_file: Path, track: dict, folder: Path, site: Site, canc
     return subtitles.parse_json3(json.loads(text)) if youtube else subtitles.parse_srt(text)
 
 
-def write_info(info: dict, formats: list[dict], file: Path) -> None:
-    """What yt-dlp needs to download just these formats, renamed so the files' names are known in advance."""
-    renamed = [{**f, "format_id": f"part{i}"} for i, f in enumerate(formats)]
-    file.write_text(json.dumps({**info, "formats": renamed}), encoding="utf-8")
+def in_pieces(f: dict) -> dict:
+    """The same file as a list of pieces. YouTube holds every connection back, so one alone gets a fraction of what
+    the internet connection can do, and several together most of it. Other sites send whole files at full speed."""
+    size, url = f.get("filesize") or 0, f.get("url") or ""
+    if (f.get("protocol") != "https" or size <= PIECE or "range=" in url
+            or not f".{host_of(url)}".endswith("." + _YOUTUBE_FILES)):
+        return f
+    ranges = (f"{url}&range={start}-{min(start + PIECE, size) - 1}" for start in range(0, size, PIECE))
+    return {**f, "protocol": "http_dash_segments", "fragments": [{"url": address} for address in ranges], "downloader_options": {}}
 
 
-def fetch_media(info_file: Path, formats: list[dict], folder: Path, site: Site, on_progress, cancel=None) -> list[Path]:
-    """Download what write_info listed. on_progress(fraction or None, bytes per second or None)."""
-    sizes = {f"part{i}": f.get("filesize") or f.get("filesize_approx") or 0 for i, f in enumerate(formats)}
-    done = dict.fromkeys(sizes, 0)
-
-    def number(text):
-        try:
-            return float(text)
-        except ValueError:
-            return 0.0
-
-    def on_line(line):
-        if not line.startswith("FKP|"):
-            return False
-        _, fid, got, total, estimate, speed = line.split("|")
-        if fid in done:
-            done[fid] = number(got)
-            sizes[fid] = number(total) or sizes[fid] or number(estimate)
-        everything = sum(sizes.values())
-        known = everything and all(sizes.values())
-        on_progress(min(sum(done.values()) / everything, 1.0) if known else None, number(speed) or None)
-        return True
-
-    template = "|".join(["FKP", "%(info.format_id)s", "%(progress.downloaded_bytes)s", "%(progress.total_bytes)s",
-                         "%(progress.total_bytes_estimate)s", "%(progress.speed)s"])
-    _run(["--load-info-json", info_file, "-f", ",".join(sizes), "-o", "%(format_id)s.%(ext)s",
-          "--fixup", "never", "--no-mtime", "--concurrent-fragments", "4", "--retries", "5",
-          "--newline", "--progress", "--progress-template", "download:" + template], folder, site,
-         on_line=on_line, cancel=cancel)
+def fetch_media(info: dict, formats: list[dict], folder: Path, site: Site, show, cancel=None, whole=False) -> list[Path]:
+    """Download these formats, the sound first: it's small, so if the site refuses, little time is lost.
+    show: see Meter. whole: don't fetch any file in pieces."""
+    # Renamed, so that the files' names are known in advance.
+    named = [{**(f if whole else in_pieces(f)), "format_id": f"part{i}"} for i, f in enumerate(formats)]
+    for left in folder.glob("part*"):  # by an attempt that failed: yt-dlp would carry on with it
+        left.unlink()
+    info_file = folder / "info.json"
+    # Without the page's address, which yt-dlp would look up again by itself when a download fails.
+    info_file.write_text(json.dumps({**info, "formats": named, "webpage_url": None}), encoding="utf-8")
+    split = [n["protocol"] != f.get("protocol") for n, f in zip(named, formats)]
+    _run(["--load-info-json", info_file, "-f", ",".join(f["format_id"] for f in reversed(named)), "-o", "%(format_id)s.%(ext)s",
+          "--fixup", "never", "--no-mtime", "--concurrent-fragments", AT_ONCE, "--retries", "5", "--abort-on-error",
+          *(["--abort-on-unavailable-fragments"] if any(split) else []),
+          "--newline", "--progress", "--progress-template", "download:" + meter.TEMPLATE], folder, site,
+         on_line=Meter(formats, show).read, cancel=cancel)
+    info_file.unlink()
     files = []
-    for fid in sizes:
-        match = [p for p in Path(folder).glob(f"{fid}.*") if p.suffix not in (".part", ".ytdl")]
-        if not match:
+    for f, in_parts in zip(named, split):
+        file = next((p for p in Path(folder).glob(f"{f['format_id']}.*") if p.suffix not in (".part", ".ytdl")), None)
+        if not file or in_parts and file.stat().st_size != f["filesize"]:
             raise DownloadError("The download didn’t finish. Try again.", "network")
-        files.append(match[0])
+        files.append(file)
     return files
 
 

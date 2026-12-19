@@ -7,8 +7,8 @@ import time
 import traceback
 from pathlib import Path
 
-from . import VERSION, downloader, encoder, jobs, paths, session, settings, system, thumbs
-from .sites import ACCOUNTS, DownloadError, parse_link, site_of
+from . import VERSION, downloader, encoder, jobs, paths, session, settings, system, thumbs, updates
+from .sites import ACCOUNTS, DownloadError, in_words, parse_link, site_of
 
 
 def _answer(method):
@@ -20,7 +20,7 @@ def _answer(method):
             return {"ok": False, "error": {"code": e.code, "message": str(e)}}
         except Exception as e:
             traceback.print_exc()
-            return {"ok": False, "error": {"code": "error", "message": f"Something went wrong: {e}"}}
+            return {"ok": False, "error": {"code": "error", "message": in_words(e)}}
     return wrapped
 
 
@@ -35,6 +35,8 @@ class Api:
         self._version = None
         self._sites = None
         self._updating = False
+        self._update = None  # what updating Framekeep itself is doing now
+        threading.Thread(target=updates.wipe, daemon=True).start()
         self._account_changes = 0  # lets the interface tell a finished sign-in from a closed window
 
     @_answer
@@ -52,7 +54,7 @@ class Api:
     def state(self):
         return {"jobs": [j.view() for j in list(self._queue.jobs.values())],
                 "signed_in": {key: session.signed_in(site) for key, site in ACCOUNTS.items()},
-                "signing_in": bool(self._signin and self._signin.is_open()), "updating": self._updating,
+                "signing_in": bool(self._signin and self._signin.is_open()), "updating": self._updating, "update": self._update,
                 "account_changes": self._account_changes}
 
     @_answer
@@ -183,3 +185,35 @@ class Api:
         finally:
             self._updating = False
         return self._version
+
+    @_answer
+    def update_app(self):
+        """If there's a newer Framekeep, get it, close, and let it take this one's place. It then opens by itself."""
+        if not paths.FROZEN:
+            raise DownloadError("This copy runs from its source code, so it can’t replace itself.")
+        if self._update:
+            raise DownloadError("An update is already on its way.")
+        if self._queue.busy():
+            raise DownloadError("Wait for the current downloads to finish, then look for updates.")
+        self._update = {"step": "looking"}
+        try:
+            release = updates.latest()
+            if not release:
+                return None
+
+            def step(name, progress=None):
+                self._update = {"step": name, "version": release.version, "progress": progress}
+
+            step("downloading", 0)
+            file = updates.download(release, lambda part: step("downloading", part))
+            step("ready")
+            while self._queue.busy():  # one was started in the meantime
+                time.sleep(0.5)
+            step("installing")
+            system.install_update(file, paths.APP_DIR)
+            if self._signin:
+                self._signin.close()  # the app only ends with its last window
+            self._window.destroy()
+            return release.version
+        finally:
+            self._update = None

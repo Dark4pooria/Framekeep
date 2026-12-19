@@ -1,18 +1,12 @@
 """Preview pictures. The app fetches them, so the interface never contacts another website itself."""
 import base64
 import contextlib
-import urllib.error
-import urllib.request
 
+from . import web
 from .sites import YOUTUBE, host_of, is_public, site_of
 
 LIMIT = 12_000_000
 _KINDS = [(b"\xff\xd8\xff", "jpeg"), (b"\x89PNG\r\n", "png"), (b"GIF8", "gif")]
-
-
-class _PublicOnly(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, request, fp, code, message, headers, address):
-        return super().redirect_request(request, fp, code, message, headers, address) if _allowed(address) else None
 
 
 def _allowed(address: str) -> bool:
@@ -32,9 +26,8 @@ def fetch(address: str) -> str:
     """The picture as a data: address, or nothing if it can't be had."""
     if not _allowed(address):
         return ""
-    request = urllib.request.Request(address, headers={"User-Agent": "Mozilla/5.0"})
-    with contextlib.suppress(OSError, ValueError, urllib.error.URLError):
-        with urllib.request.build_opener(_PublicOnly).open(request, timeout=10) as answer:
+    with contextlib.suppress(OSError, ValueError):
+        with web.fetch(address, _allowed, timeout=10, **{"User-Agent": "Mozilla/5.0"}) as answer:
             data = answer.read(LIMIT + 1)
         if len(data) <= LIMIT and (kind := kind_of(data)):
             return f"data:image/{kind};base64,{base64.b64encode(data).decode()}"

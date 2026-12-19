@@ -65,7 +65,7 @@ namespace FramekeepSetup
             var current = installing ? Product.Installed(out installedVersion) : null;
             updating = current != null;
             this.folder = folder ?? current ?? Product.UsualFolder;
-            choice.IsChecked = installing ? desktop && (now || !updating || Product.OnDesktop) : settings; // updating doesn't bring back a deleted shortcut
+            choice.IsChecked = installing ? desktop && (now && !Program.OpenWhenDone || !updating || Product.OnDesktop) : settings; // updating doesn't bring back a deleted shortcut
             if (installing) AskInstall(); else AskRemove();
         }
 
@@ -121,9 +121,12 @@ namespace FramekeepSetup
             if (NeedsPermission() || StillOpen(StartInstall)) return;
             bool desktop = choice.IsChecked == true;
             await Work(updating ? "Updating Framekeep" : "Installing Framekeep", () => Product.Install(folder, desktop, Report, stopping.Token), () =>
-                Say(updating ? "Framekeep is up to date" : "Framekeep is installed",
+            {
+                if (Program.OpenWhenDone) OpenApp();
+                else Say(updating ? "Framekeep is up to date" : "Framekeep is installed",
                     desktop ? "Open it now, or later from the Start menu or your desktop." : "Open it now, or later from the Start menu.",
-                    "Open Framekeep", OpenApp, "Close", Window.Close));
+                    "Open Framekeep", OpenApp, "Close", Window.Close);
+            });
         }
 
         async void StartRemove()

@@ -4,6 +4,7 @@
 //   /nodesktop       no desktop shortcut
 //   /settings        when removing: delete the settings and sign-ins too
 //   /now             start at once, as the window does when it starts itself again as administrator
+//   /open            when it's done, open Framekeep and close. Framekeep updates itself with /now /open /wait=ITS-PROCESS
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -29,9 +30,11 @@ namespace FramekeepSetup
             return found == null ? null : found.Substring(start.Length).Trim('"');
         }
 
+        public static bool OpenWhenDone { get { return Has("open"); } }
+
         static bool Known(string argument)
         {
-            return new[] { "/silent", "/nodesktop", "/settings", "/now" }.Contains(argument, StringComparer.OrdinalIgnoreCase)
+            return new[] { "/silent", "/nodesktop", "/settings", "/now", "/open" }.Contains(argument, StringComparer.OrdinalIgnoreCase)
                 || new[] { "/dir=", "/from=", "/wait=" }.Any(start => argument.StartsWith(start, StringComparison.OrdinalIgnoreCase));
         }
 
@@ -94,7 +97,7 @@ namespace FramekeepSetup
         {
             var file = installing ? ThisFile : Path.Combine(folder, "Uninstall.exe"); // the protected one, not our copy in a folder anyone can change
             var options = string.Format("/now /wait={0}", Process.GetCurrentProcess().Id);
-            if (installing) options += string.Format(" \"/dir={0}\"", folder) + (choice ? "" : " /nodesktop");
+            if (installing) options += string.Format(" \"/dir={0}\"", folder) + (choice ? "" : " /nodesktop") + (OpenWhenDone ? " /open" : "");
             else if (choice) options += " /settings";
             try { Process.Start(new ProcessStartInfo(file, options) { Verb = "runas", UseShellExecute = true }); }
             catch (Win32Exception e) { if (e.NativeErrorCode == 1223) return false; throw; }

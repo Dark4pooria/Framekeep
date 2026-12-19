@@ -16,6 +16,12 @@ class DownloadError(Exception):
         self.code = code  # "signin" makes the interface offer the sign-in button
 
 
+def in_words(e: Exception) -> str:
+    """What to tell the person about a problem nobody foresaw."""
+    full = getattr(e, "errno", None) == 28 or getattr(e, "winerror", None) == 112
+    return "The disk is full. Free some space and try again." if full else f"Something went wrong: {e}"
+
+
 @dataclass(frozen=True)
 class Site:
     key: str

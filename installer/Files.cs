@@ -286,8 +286,8 @@ namespace FramekeepSetup
             if (!Directory.Exists(DataFolder)) return;
             foreach (var pattern in new[] { "session-*.bin", "session-*.new", "settings.json", "settings.new" }) // .new: half saved
                 foreach (var file in Directory.GetFiles(DataFolder, pattern)) Delete(file);
-            var jobs = Path.Combine(DataFolder, "jobs");
-            Quietly(() => { if (Directory.Exists(jobs)) Directory.Delete(jobs, true); });
+            foreach (var temporary in new[] { Path.Combine(DataFolder, "jobs"), Path.Combine(DataFolder, "update") })
+                Quietly(() => { if (Directory.Exists(temporary)) Directory.Delete(temporary, true); });
             Quietly(() => Directory.Delete(DataFolder));
         }
 

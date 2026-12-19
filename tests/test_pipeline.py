@@ -2,6 +2,7 @@
 import functools
 import http.server
 import json
+import re
 import subprocess
 import tempfile
 import threading
@@ -10,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from engine import encoder, jobs, paths, system
+from engine import downloader, encoder, jobs, paths, system
 
 CUES = {"events": [{"tStartMs": 0, "dDurationMs": 2900, "segs": [{"utf8": "Hello"}]}]}
 
@@ -76,8 +77,26 @@ class PipelineTests(unittest.TestCase):
         (web / "subs.srt").write_text("1\n00:00:00,000 --> 00:00:02,900\n<i>Hello</i>\n", encoding="utf-8")
         (web / "subs").write_text(json.dumps(CUES))
         cls.requested = []
-        quiet = type("Quiet", (http.server.SimpleHTTPRequestHandler,),
-                     {"log_message": lambda handler, *a: cls.requested.append(handler.path)})
+
+        class Quiet(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, *a):
+                cls.requested.append(self.path)
+
+            def do_GET(self):
+                """Like YouTube, send a piece of a file when the address asks for one, and refuse when told to."""
+                asked = re.search(r"/(\w+\.\w+)\?.*range=(\d+)-(\d+)", self.path)
+                if "refuse" in self.path and cls.refusals:
+                    cls.refusals.pop()
+                    return self.send_error(403)
+                if not asked:
+                    return super().do_GET()
+                data = (web / asked[1]).read_bytes()[int(asked[2]):int(asked[3]) + 1]
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        cls.refusals, quiet = [], Quiet
         cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(quiet, directory=web))
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.addClassCleanup(cls.server.server_close)
@@ -180,6 +199,57 @@ class PipelineTests(unittest.TestCase):
         made = encoder.inspect(job.output)
         self.assertEqual((made.video, made.audio), ("", "mp3"))
         self.assertIn(b"Someone", job.output.read_bytes()[:500].replace(b"\0", b""))
+
+    def in_pieces(self, query="x=1", wrong_by=0):
+        """The same video as YouTube's own server would offer it: in pieces, with its size."""
+        web = self.root / "web"
+        formats = [{**f, "protocol": "https", "url": f"{f['url']}?{query}", "filesize": (web / f["url"].split("/")[-1]).stat().st_size + wrong_by}
+                   for f in self.info["formats"]]
+        for name, value in (("PIECE", 2000), ("_YOUTUBE_FILES", "127.0.0.1")):
+            p = mock.patch.object(downloader, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        self.requested.clear()
+        return {**self.info, "formats": formats}
+
+    def test_a_video_in_pieces_is_put_back_together(self):
+        seen, real = [], downloader.Meter
+
+        def watched(formats, show):
+            return real(formats, lambda part, *rest: (seen.append(part), show(part, *rest)))
+
+        with mock.patch.object(downloader, "Meter", watched):
+            job = self.job(track=None, info=self.in_pieces())
+            self.assertEqual(self.finish(job), "done", job.error)
+        self.assertGreater(sum("range=" in path for path in self.requested), 4)
+        self.assertEqual(encoder.inspect(job.output).duration, 3)
+        self.assertEqual((seen, seen[-1]), (sorted(seen), 1))
+
+    def test_a_refusal_is_answered_with_new_links(self):
+        info = self.in_pieces("refuse=1")
+        self.refusals.extend([1] * 5000)
+        with mock.patch.object(downloader, "probe", side_effect=lambda *a: (self.refusals.clear(), info)[1]) as probe:
+            job = self.job(track=None, info=info)
+            self.assertEqual(self.finish(job), "done", job.error)
+        self.assertEqual(probe.call_count, 1)
+
+    def test_a_refusal_that_stays_is_told(self):
+        info = self.in_pieces("refuse=1")
+        self.refusals.extend([1] * 5000)
+        self.addCleanup(self.refusals.clear)
+        with mock.patch.object(downloader, "probe", return_value=info) as probe:
+            job = self.job(track=None, info=info)
+            self.assertEqual(self.finish(job), "failed")
+        self.assertIn("refused", job.error)
+        self.assertEqual(probe.call_count, jobs.YOUTUBE_TRIES - 1)
+        self.assertFalse(any("v.mp4" in path for path in self.requested), "the small file goes first, so little is wasted")
+
+    def test_a_file_of_the_wrong_size_is_fetched_again_whole(self):
+        info = self.in_pieces(wrong_by=50)
+        with mock.patch.object(downloader, "probe", return_value=info):
+            job = self.job(track=None, info=info)
+            self.assertEqual(self.finish(job), "done", job.error)
+        self.assertIn("/v.mp4?x=1", self.requested)
 
     def test_missing_subtitles_fail_before_the_video_is_downloaded(self):
         self.requested.clear()

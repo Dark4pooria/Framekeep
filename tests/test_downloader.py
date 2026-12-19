@@ -259,11 +259,40 @@ class BiliBiliTests(unittest.TestCase):
             self.assertEqual(error.code, "signin")
 
 
+class PieceTests(unittest.TestCase):
+    """YouTube holds each connection back, so its files are fetched over several."""
+    link = "https://rr1---sn-x.googlevideo.com/videoplayback?id=1&sig=2"
+
+    def pieces(self, **extra):
+        return downloader.in_pieces({"format_id": "1", "url": self.link, "protocol": "https", "filesize": 12_000_000,
+                                     "downloader_options": {"http_chunk_size": 1}, "available_at": 5, **extra})
+
+    def test_the_pieces_make_up_the_whole_file_exactly(self):
+        for size in (12_000_000, downloader.PIECE * 2, downloader.PIECE * 2 + 1):
+            made = self.pieces(filesize=size)
+            self.assertEqual(made["protocol"], "http_dash_segments")
+            ranges = [p["url"].removeprefix(self.link + "&range=").split("-") for p in made["fragments"]]
+            self.assertEqual([int(start) for start, _ in ranges], [0, *(int(end) + 1 for _, end in ranges[:-1])])
+            self.assertEqual(int(ranges[-1][1]), size - 1)
+
+    def test_a_wait_the_site_asks_for_is_kept(self):
+        self.assertEqual(self.pieces()["available_at"], 5)
+
+    def test_other_files_are_left_whole(self):
+        for extra in ({"filesize": None}, {"filesize": 900}, {"protocol": "m3u8_native"}, {"url": "https://example.com/v?x=1"},
+                      {"url": "https://googlevideo.com.example.com/v?x=1"}, {"url": self.link + "&range=0-5"}):
+            self.assertNotIn("fragments", self.pieces(**extra), extra)
+
+
 class ErrorTests(unittest.TestCase):
     def test_known_errors(self):
         for text, code in (("ERROR: [youtube] x: Sign in to confirm you\u2019re not a bot.", "signin"),
                            ("ERROR: Unable to download video subtitles for 'fa': HTTP Error 429: Too Many Requests", "limit"),
                            ("ERROR: <urlopen error [Errno 11001] getaddrinfo failed>", "network"),
+                           ("ERROR: unable to download video data: HTTP Error 403: Forbidden", "refused"),
+                           ("[download] Got error: HTTP Error 403: Forbidden\nERROR: fragment 1 not found, unable to continue", "refused"),
+                           ("[download] Got error: HTTP Error 403: Forbidden\nERROR: fragment 123 not found, unable to continue", "refused"),
+                           ("ERROR: The requested video was not found", "error"),
                            ("ERROR: [youtube] x: Private video. Sign in if you've been granted access", "error")):
             self.assertEqual(explain(text, YOUTUBE).code, code, text)
 

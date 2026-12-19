@@ -3,16 +3,21 @@ import contextlib
 import os
 import re
 import signal
+import ssl
 import subprocess
+import tempfile
 import threading
+import uuid
 from pathlib import Path
 
 import AppKit
 import Foundation
+import objc
 import Security
 from PyObjCTools import AppHelper
 
 from . import APP_NAME
+from .sites import DownloadError
 
 NAME = "macOS"
 SUBTITLE_FONT, SUBTITLE_BOLD = "Helvetica Neue", 1  # libass falls back to other fonts on the Mac per script
@@ -132,7 +137,69 @@ def forget_secret(file: Path) -> None:
         _check(status)
 
 
+# Updating
+
+OPEN = "/usr/bin/open"
+# If the swap fails, the old app goes back, and the disk image opens so that the person can drag the new one in.
+_SWAP = """
+app=$2 new=$3 old=$4 image=$5 open=$6
+while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
+if mv "$app" "$old" && mv "$new" "$app"; then
+    "$open" "$app"
+    rm -rf "$old"
+else
+    [ -e "$app" ] || mv "$old" "$app"
+    rm -rf "$new"
+    "$open" "$image"
+fi
+"""
+
+
+def _real_place(app: Path) -> Path:
+    """macOS can run an app that came from the internet out of a hidden copy that nothing can change (App Translocation).
+    This is where the app itself is."""
+    found, name = {}, "SecTranslocateCreateOriginalPathForURL"
+    objc.loadBundleFunctions(Foundation.NSBundle.bundleWithIdentifier_("com.apple.security"), found, [(name, b"@@o^@")])
+    place = found[name](Foundation.NSURL.fileURLWithPath_(str(app)), None)[0] if name in found else None
+    return Path(place.path()) if place else app
+
+
+def install_update(image: Path, app_dir: Path) -> None:
+    """Put the new app next to this one, and swap them once this one has quit. Then the new one opens."""
+    def run(*args):
+        return subprocess.run([str(a) for a in args], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace")
+
+    app = _real_place(next(p for p in (app_dir, *app_dir.parents) if p.suffix == ".app"))
+    for left in app.parent.glob(f".{APP_NAME}-*.app"):  # by an update that was cut off
+        run("/bin/rm", "-rf", left)
+    new, old = (app.with_name(f".{APP_NAME}-{kind}-{uuid.uuid4().hex}.app") for kind in ("new", "old"))
+    with tempfile.TemporaryDirectory() as mounted:
+        if run("/usr/bin/hdiutil", "attach", "-quiet", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mounted, image).returncode:
+            raise DownloadError("The new version couldn’t be opened, so nothing was changed. Try again.", "error")
+        try:
+            copied = run("/usr/bin/ditto", Path(mounted) / f"{APP_NAME}.app", new)
+        finally:
+            run("/usr/bin/hdiutil", "detach", "-quiet", "-force", mounted)
+    if copied.returncode:
+        run("/bin/rm", "-rf", new)
+        if "no space left" in copied.stderr.lower():
+            raise DownloadError("The disk is full. Free some space and try again.")
+        subprocess.Popen([OPEN, str(image)])
+        raise DownloadError("Your Mac won’t let Framekeep replace itself where it is now. The new version is open in Finder: "
+                            "quit Framekeep, then drag the new one into Applications.", "permission")
+    if run("/usr/bin/codesign", "--verify", "--deep", "--strict", new).returncode:
+        run("/bin/rm", "-rf", new)
+        raise DownloadError("The new version is damaged, so nothing was changed. Try again later.")
+    subprocess.Popen(["/bin/sh", "-c", _SWAP, "sh", *map(str, (os.getpid(), app, new, old, image, OPEN))], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 # The rest
+
+def trusted() -> ssl.SSLContext:
+    """Believes the websites in the list that comes with macOS. Python's own looks for one where Python was installed."""
+    return ssl.create_default_context(cafile="/etc/ssl/cert.pem")
+
 
 def on_main_thread(work, timeout=10):
     """Run something where macOS wants everything on screen to happen, and return its answer."""

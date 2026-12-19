@@ -12,10 +12,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import downloader, encoder, paths, proc, subtitles, system
-from .sites import DownloadError, Site, site_of
+from .sites import YOUTUBE, DownloadError, Site, in_words, site_of
 
 LINKS_EXPIRE = 60 * 60  # download links last two hours on BiliBili, six on YouTube; refresh well before
 ACTIVE = {"waiting", "downloading", "ready", "burning"}
+TRY_AGAIN = {"refused", "network", "tool"}  # problems that new links can solve
+YOUTUBE_TRIES = 5  # about one in five of its links is refused after the first megabyte
 RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{d}{n}" for d in ("COM", "LPT") for n in range(1, 10))}
 
 
@@ -68,6 +70,7 @@ class Job:
     state: str = "waiting"
     progress: float | None = None
     speed: float | None = None
+    held: bool = False  # the site makes every downloader wait a few seconds before some videos
     error: str = ""
     error_code: str = ""
     output: Path | None = None
@@ -89,7 +92,7 @@ class Job:
         return {"id": self.id, "video_id": self.video_id, "site": self.site.key, "site_name": self.site.name,
                 "title": self.title, "quality": self.quality, "sound_only": self.sound_only,
                 "language": self.track["name"] if self.track else None, "state": self.state,
-                "progress": self.progress, "speed": self.speed, "error": self.error, "error_code": self.error_code,
+                "progress": self.progress, "speed": self.speed, "held": self.held, "error": self.error, "error_code": self.error_code,
                 "converting": self.used_gpu is not None or self.sound_only,
                 "file": self.output.name if self.output else None, "gpu": self.used_gpu}
 
@@ -141,7 +144,7 @@ class Queue:
 
     def _end(self, job, state, error="", code=""):
         shutil.rmtree(job.work, ignore_errors=True)
-        job.files, job.progress, job.speed = [], None, None
+        job.files, job.cues, job.progress, job.speed, job.held = [], [], None, None, False
         job.error, job.error_code, job.state = error, code, state
 
     def _work(self, source, step):
@@ -157,37 +160,47 @@ class Queue:
                 self._end(job, "failed", str(e), e.code)
             except Exception as e:
                 traceback.print_exc()
-                full = getattr(e, "errno", None) == 28 or getattr(e, "winerror", None) == 112
-                self._end(job, "failed", "The disk is full. Free some space and try again." if full
-                          else f"Something went wrong: {e}", "error")
+                self._end(job, "failed", in_words(e), "error")
 
     def _do_download(self, job):
         job.state, job.progress = "downloading", None
         shutil.rmtree(job.work, ignore_errors=True)
         job.work.mkdir(parents=True)
+        whole = False
+        for attempt in itertools.count(1):
+            try:
+                self._fetch(job, whole)
+                break
+            except DownloadError as e:
+                refused = e.code == "refused"
+                if e.code not in TRY_AGAIN or attempt >= (YOUTUBE_TRIES if refused and job.site is YOUTUBE else 2):
+                    raise
+                whole = not refused
+                job.info = job.progress = job.speed = None  # start again with new links
+        job.progress, job.speed, job.held = None, None, False
+        if job.cancel.is_set():
+            raise proc.Cancelled()
+        job.state = "ready"
+        self._burn.put(job)
+
+    def _fetch(self, job, whole=False):
+        """The subtitles and the video, as the site sends them."""
         if not job.info or time.time() - job.info_time > LINKS_EXPIRE:
             job.info, job.info_time = downloader.probe(job.url, job.item, job.work, job.cancel), time.time()
-        info_file = job.work / "info.json"
         job.formats = (downloader.pick_sound(job.info) if job.sound_only
                        else downloader.pick_formats(job.info, job.quality, burning=bool(job.track)))
         # Subtitles first: if they can't be had, say so before a long download.
-        if job.track:
+        if job.track and not job.cues:
+            info_file = job.work / "info.json"
             info_file.write_text(json.dumps(job.info), encoding="utf-8")
             job.cues = downloader.fetch_subtitles(info_file, job.track, job.work, job.site, job.cancel)
             if not job.cues:
                 raise DownloadError(f"The {job.track['name']} subtitles are empty. Pick another language.")
 
-        def on_progress(fraction, speed):
-            job.progress, job.speed = fraction, speed
+        def show(fraction, speed, held):
+            job.progress, job.speed, job.held = fraction, speed, held
 
-        downloader.write_info(job.info, job.formats, info_file)
-        job.files = downloader.fetch_media(info_file, job.formats, job.work, job.site, on_progress, job.cancel)
-        info_file.unlink(missing_ok=True)
-        job.progress = job.speed = None
-        if job.cancel.is_set():
-            raise proc.Cancelled()
-        job.state = "ready"
-        self._burn.put(job)
+        job.files = downloader.fetch_media(job.info, job.formats, job.work, job.site, show, job.cancel, whole)
 
     def _do_burn(self, job):
         job.state, job.progress = "burning", 0.0

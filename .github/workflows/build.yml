@@ -91,14 +91,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          tag=$(gh api "repos/$GH_REPO/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)
           cat > notes.md <<END
+          $(gh api "repos/$GH_REPO/git/tags/$tag" --jq .message)
+
+          ## Getting it
+
           Saves videos from over a thousand sites as MP4, with the subtitles burned in if you want them, or just the sound as MP3.
 
           **Windows 11:** download \`FramekeepSetup.exe\` below, open it and press **Install**.
 
           **Mac with an Apple chip (M1 or newer), macOS 13 or later:** download \`Framekeep.dmg\` below, open it and drag Framekeep into Applications. The first time you open it, your Mac blocks it: choose **Done**, not **Move to Trash**. Then open **System Settings > Privacy & Security**, scroll down and press **Open Anyway**. It doesn't run on Intel Macs.
 
-          If you already have Framekeep, this updates it and keeps your settings.
+          **If you already have Framekeep 1.2.0 or newer,** press **Settings > Look for updates** instead. With an older one, download the file: it updates Framekeep and keeps your settings.
 
           Neither is signed with a paid certificate, which is why your computer warns about them. GitHub built both from the code in this repository. Their SHA-256 checksums are:
 
@@ -106,5 +111,11 @@ jobs:
           $(sha256sum FramekeepSetup.exe)
           $(sha256sum Framekeep.dmg)
           \`\`\`
+
+          \`update.json\` is only for Framekeep's own **Look for updates**.
           END
-          gh release create "$GITHUB_REF_NAME" FramekeepSetup.exe Framekeep.dmg --verify-tag --title "Framekeep ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          # What "Look for updates" reads, see engine/updates.py.
+          for file in FramekeepSetup.exe Framekeep.dmg; do
+              jq -n --arg name "$file" --argjson size "$(stat -c %s "$file")" --arg sha256 "$(sha256sum "$file" | cut -d' ' -f1)" '{($name): {$size, $sha256}}'
+          done | jq -s --arg version "${GITHUB_REF_NAME#v}" '{$version, files: add}' | tee update.json
+          gh release create "$GITHUB_REF_NAME" FramekeepSetup.exe Framekeep.dmg update.json --verify-tag --title "Framekeep ${GITHUB_REF_NAME#v}" --notes-file notes.md

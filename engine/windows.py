@@ -1,6 +1,7 @@
 """What Framekeep asks of Windows."""
 import ctypes
 import os
+import ssl
 import subprocess
 import uuid
 from ctypes import wintypes
@@ -217,6 +218,19 @@ def forget_secret(file: Path) -> None:
 
 
 # The rest
+
+def trusted() -> ssl.SSLContext:
+    """Believes the websites that Windows does."""
+    return ssl.create_default_context()
+
+
+def install_update(installer: Path, app_dir: Path) -> None:
+    """Start the new version's installer. It waits until this app has closed, replaces it, and opens the new one."""
+    args = [installer, "/now", "/open", f"/wait={os.getpid()}"]
+    if (app_dir / "installed-files.txt").exists():  # otherwise this copy wasn't installed, and the installer picks the folder
+        args.append(f"/dir={app_dir}")
+    subprocess.Popen([str(a) for a in args], cwd=installer.parent)
+
 
 def clipboard_text() -> str:
     u32, k32 = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")

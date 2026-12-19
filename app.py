@@ -79,6 +79,8 @@ def main():
     webview.start(private_mode=True)
     api._lookup.set()
     api._queue.wipe()
+    if system.MAC:  # pywebview may still be handing the page an answer, and without a page that would never end
+        os._exit(0)
 
 
 if __name__ == "__main__":

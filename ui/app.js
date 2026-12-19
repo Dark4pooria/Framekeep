@@ -7,7 +7,7 @@ const ACCOUNTS = { youtube: "YouTube", bilibili: "BiliBili" };
 const ACTIVE = new Set(["waiting", "downloading", "ready", "burning"]);
 const SVG = "http://www.w3.org/2000/svg";
 
-let settings = {}, mac = false, video = null, track = null, listing = null, state = { jobs: [] }, timer = 0, lookup = 0;
+let settings = {}, mac = false, appVersion = "", video = null, track = null, listing = null, state = { jobs: [] }, timer = 0, lookup = 0;
 const pictures = new Map(); // video ID -> small picture, for the downloads strip
 
 /* Talking to the app */
@@ -309,7 +309,7 @@ function status(job) {
   const speed = job.speed ? `, ${(job.speed / 1e6).toFixed(1)} MB/s` : "";
   switch (job.state) {
     case "waiting": return "Waiting";
-    case "downloading": return `Downloading${speed}`;
+    case "downloading": return job.held ? `Waiting for ${job.site_name}` : `Downloading${speed}`;
     case "ready": return "Next in line";
     case "burning": return job.language ? `Adding ${job.language} subtitles` : job.sound_only ? "Making the MP3" : job.converting ? "Converting" : "Saving";
     case "done": return `Saved${job.sound_only ? " as MP3" : job.language ? ` with ${job.language}` : job.quality_name}`;
@@ -505,6 +505,31 @@ $("update").addEventListener("click", async () => {
   catch (e) { $("downloader-text").textContent = e.message; }
   $("update").disabled = false;
 });
+const UPDATE_STEPS = {
+  looking: () => "Looking for a newer version…",
+  downloading: (u) => `Getting version ${u.version}, ${Math.floor(u.progress * 100)}%`,
+  ready: (u) => `Version ${u.version} is here. It goes in once your downloads are done.`,
+  installing: (u) => `Putting version ${u.version} in. Framekeep closes and opens again.`,
+};
+$("look-for-updates").addEventListener("click", async () => {
+  const said = $("app-text"), tell = (text) => { if (said.textContent !== text) said.textContent = text; };
+  $("look-for-updates").disabled = true;
+  tell(UPDATE_STEPS.looking());
+  let working = true;
+  const watch = setInterval(async () => {
+    const { update } = await ask("state").catch(() => ({}));
+    if (working && update) tell(UPDATE_STEPS[update.step](update));
+  }, 400);
+  let answer;
+  try {
+    const version = await ask("update_app");
+    answer = version ? UPDATE_STEPS.installing({ version }) : `Version ${appVersion} is the newest.`;
+  } catch (e) { answer = e.message; }
+  working = false;
+  clearInterval(watch);
+  tell(answer);
+  $("look-for-updates").disabled = false;
+});
 new ResizeObserver(drawReel).observe($("reel"));
 
 function drawFolder() {
@@ -513,7 +538,8 @@ function drawFolder() {
 }
 
 attempt(async () => {
-  ({ settings, mac } = await ask("start"));
+  ({ settings, mac, app_version: appVersion } = await ask("start"));
+  $("app-text").textContent = `Version ${appVersion}.`;
   document.documentElement.classList.toggle("mac", mac);
   $("usual").replaceChildren(...[2160, 1440, 1080, 720, 480, 360].map((h) => new Option(qualityName(h), h)));
   drawFolder();

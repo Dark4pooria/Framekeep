@@ -14,7 +14,6 @@ class ThumbTests(unittest.TestCase):
         with mock.patch("urllib.request.OpenerDirector.open", side_effect=AssertionError("asked")):
             for address in ("http://127.0.0.1/a.jpg", "http://192.168.1.1/a.jpg", "file:///C:/a.jpg", "http://nas.local/a.jpg", ""):
                 self.assertEqual(thumbs.fetch(address), "")
-        self.assertIsNone(thumbs._PublicOnly().redirect_request(None, None, 302, "", {}, "http://127.0.0.1/a.jpg"))
 
 
 if __name__ == "__main__":
