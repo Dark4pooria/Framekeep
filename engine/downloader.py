@@ -407,7 +407,13 @@ def downloader_version() -> str:
 
 def update_downloader() -> str:
     """yt-dlp fetches its own release from GitHub over HTTPS and checks its published checksum."""
-    result = proc.run([paths.YTDLP, "--ignore-config", "--no-plugin-dirs", "--update-to", "stable"], timeout=300)
-    if result.code:
+    command = [paths.YTDLP, "--ignore-config", "--no-plugin-dirs", "--update-to", "stable"]
+    if paths.can_change(paths.BIN_DIR):
+        code = proc.run(command, timeout=300).code
+    else:  # installed in Program Files: Windows asks first
+        code = proc.run_as_administrator(command, timeout=300)
+        if code is None:
+            raise DownloadError("Windows needs your permission to update the downloader. Press Update again and choose Yes.", "permission")
+    if code:
         raise DownloadError("The update didn't finish. Check your internet connection and try again.", "network")
     return downloader_version()

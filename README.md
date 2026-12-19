@@ -6,7 +6,8 @@ Saves videos from over a thousand sites as MP4, with the subtitles burned in if 
 
 ## Installing it
 
-Open `FramekeepSetup.exe` and press **Install**. It doesn't need an administrator, and it adds Framekeep to the Start menu.
+Open `FramekeepSetup.exe` and press **Install**. It adds Framekeep to the Start menu.
+The usual folder needs no administrator. If you choose a protected one, such as Program Files, Windows asks for permission, and asks again for updates.
 To update, open a newer `FramekeepSetup.exe`: your settings, sign-ins and videos stay.
 To remove it, go to **Windows Settings > Apps > Installed apps**.
 

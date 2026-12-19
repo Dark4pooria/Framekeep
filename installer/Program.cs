@@ -3,11 +3,14 @@
 //   /dir=FOLDER      install here; "/dir=C:\My folder" if it has spaces
 //   /nodesktop       no desktop shortcut
 //   /settings        when removing: delete the settings and sign-ins too
+//   /now             start at once, as the window does when it starts itself again as administrator
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Threading;
 using System.Windows;
 
@@ -28,7 +31,7 @@ namespace FramekeepSetup
 
         static bool Known(string argument)
         {
-            return new[] { "/silent", "/nodesktop", "/settings" }.Contains(argument, StringComparer.OrdinalIgnoreCase)
+            return new[] { "/silent", "/nodesktop", "/settings", "/now" }.Contains(argument, StringComparer.OrdinalIgnoreCase)
                 || new[] { "/dir=", "/from=", "/wait=" }.Any(start => argument.StartsWith(start, StringComparison.OrdinalIgnoreCase));
         }
 
@@ -47,7 +50,8 @@ namespace FramekeepSetup
             var odd = args.FirstOrDefault(a => !Known(a)); // without this, an unquoted C:\My folder would install into C:\My
             if (odd != null) return Fail("Framekeep Setup doesn’t know the option " + odd + ". A folder with spaces in its name needs quotes, like \"/dir=C:\\My folder\".");
             bool installing = Product.HasPayload;
-            var here = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule.FileName);
+            var here = Path.GetDirectoryName(ThisFile);
+            WaitFor(Value("wait"));
             if (!installing && Value("from") == null) return RunFromElsewhere(here);
 
             bool first;
@@ -56,10 +60,9 @@ namespace FramekeepSetup
                 try
                 {
                     if (!first) return 2; // one at a time
-                    WaitFor(Value("wait"));
                     var folder = installing ? Value("dir") : Value("from");
                     if (folder != null) folder = Path.GetFullPath(folder);
-                    if (!Has("silent")) return new Application().Run(new SetupWindow(installing, folder, !Has("nodesktop")).Window);
+                    if (!Has("silent")) return new Application().Run(new SetupWindow(installing, folder, !Has("nodesktop"), Has("settings"), Has("now")).Window);
 
                     string version;
                     if (installing) Product.Install(folder ?? Product.Installed(out version) ?? Product.UsualFolder, !Has("nodesktop"), p => { }, CancellationToken.None);
@@ -79,14 +82,35 @@ namespace FramekeepSetup
             catch (ArgumentException) { } // it has already gone
         }
 
+        static string ThisFile { get { return Process.GetCurrentProcess().MainModule.FileName; } }
+
+        public static bool IsAdministrator
+        {
+            get { using (var me = WindowsIdentity.GetCurrent()) return new WindowsPrincipal(me).IsInRole(WindowsBuiltInRole.Administrator); }
+        }
+
+        /// <summary>Do the work in a new copy that Windows has given permission to change this folder. False if the person said no.</summary>
+        public static bool StartAsAdministrator(bool installing, string folder, bool choice)
+        {
+            var file = installing ? ThisFile : Path.Combine(folder, "Uninstall.exe"); // the protected one, not our copy in a folder anyone can change
+            var options = string.Format("/now /wait={0}", Process.GetCurrentProcess().Id);
+            if (installing) options += string.Format(" \"/dir={0}\"", folder) + (choice ? "" : " /nodesktop");
+            else if (choice) options += " /settings";
+            try { Process.Start(new ProcessStartInfo(file, options) { Verb = "runas", UseShellExecute = true }); }
+            catch (Win32Exception e) { if (e.NativeErrorCode == 1223) return false; throw; }
+            return true;
+        }
+
         /// <summary>A program can't delete its own file, so the uninstaller works from a temporary copy.</summary>
         static int RunFromElsewhere(string folder)
         {
-            var temporary = Path.Combine(Path.GetTempPath(), "framekeep-uninstall-" + Guid.NewGuid().ToString("N"));
+            // As administrator, not in the person's own Temp, where any program could swap the copy.
+            var temp = IsAdministrator ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp") : Path.GetTempPath();
+            var temporary = Path.Combine(temp, "framekeep-uninstall-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temporary);
             var copy = Path.Combine(temporary, "Uninstall.exe");
-            File.Copy(Process.GetCurrentProcess().MainModule.FileName, copy);
-            var pass = string.Join(" ", arguments.Where(a => a.Equals("/silent", StringComparison.OrdinalIgnoreCase) || a.Equals("/settings", StringComparison.OrdinalIgnoreCase)));
+            File.Copy(ThisFile, copy);
+            var pass = string.Join(" ", arguments.Where(a => !a.Contains("=")));
             Process.Start(new ProcessStartInfo(copy, string.Format("/from=\"{0}\" /wait={1} {2}", folder.TrimEnd('\\'), Process.GetCurrentProcess().Id, pass))
                 { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() });
             return 0;

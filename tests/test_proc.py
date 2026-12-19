@@ -55,6 +55,11 @@ class RunTests(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             proc.run([PY, "-c", "import time; time.sleep(30)"], timeout=0.5)
 
+    def test_as_administrator_passes_arguments_and_returns_the_exit_code(self):
+        # "open" is the same road without Windows asking for permission.
+        code = proc.run_as_administrator([PY, "-c", "import sys; sys.exit(len(sys.argv[1]))", "two words"], 30, verb="open")
+        self.assertEqual(code, 9)
+
 
 if __name__ == "__main__":
     unittest.main()

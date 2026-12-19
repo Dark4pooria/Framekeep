@@ -22,6 +22,16 @@ JOBS_DIR = DATA_DIR / "jobs"
 SETTINGS_FILE = DATA_DIR / "settings.json"
 
 
+def can_change(folder: Path) -> bool:
+    """Whether Windows lets us write here. os.access doesn't know: it only looks at the read-only mark."""
+    probe = folder / f".framekeep-{uuid.uuid4().hex}"
+    try:
+        os.close(os.open(probe, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_TEMPORARY))
+    except PermissionError:
+        return False
+    return True
+
+
 def videos_folder() -> Path:
     """The user's Videos folder, even if they moved it to another drive."""
     folder_id = uuid.UUID("18989B1D-99B5-455B-841C-AB7C74E4DDFC").bytes_le

@@ -35,7 +35,7 @@ namespace FramekeepSetup
 
         T Find<T>(string name) where T : class { return (T)Window.FindName(name); }
 
-        public SetupWindow(bool installing, string folder, bool desktop)
+        public SetupWindow(bool installing, string folder, bool desktop, bool settings, bool now)
         {
             this.installing = installing;
             using (var xaml = Assembly.GetExecutingAssembly().GetManifestResourceStream("window.xaml")) Window = (Window)XamlReader.Load(xaml);
@@ -60,12 +60,12 @@ namespace FramekeepSetup
             second.Click += delegate { onSecond(); };
             Window.Closing += Closing;
             Window.SourceInitialized += delegate { RoundCorners(); };
-            Window.ContentRendered += delegate { first.Focus(); };
+            Window.ContentRendered += delegate { first.Focus(); if (now) onFirst(); };
 
             var current = installing ? Product.Installed(out installedVersion) : null;
             updating = current != null;
             this.folder = folder ?? current ?? Product.UsualFolder;
-            choice.IsChecked = installing && desktop && (!updating || Product.OnDesktop); // don't bring back one that was deleted
+            choice.IsChecked = installing ? desktop && (now || !updating || Product.OnDesktop) : settings; // updating doesn't bring back a deleted shortcut
             if (installing) AskInstall(); else AskRemove();
         }
 
@@ -118,7 +118,7 @@ namespace FramekeepSetup
         {
             try { Product.Check(folder); }
             catch (Problem e) { Failed("Framekeep can’t go there", e.Message); return; }
-            if (StillOpen(StartInstall)) return;
+            if (NeedsPermission() || StillOpen(StartInstall)) return;
             bool desktop = choice.IsChecked == true;
             await Work(updating ? "Updating Framekeep" : "Installing Framekeep", () => Product.Install(folder, desktop, Report, stopping.Token), () =>
                 Say(updating ? "Framekeep is up to date" : "Framekeep is installed",
@@ -128,10 +128,20 @@ namespace FramekeepSetup
 
         async void StartRemove()
         {
-            if (StillOpen(StartRemove)) return;
+            if (NeedsPermission() || StillOpen(StartRemove)) return;
             bool settings = choice.IsChecked == true;
             await Work("Removing Framekeep", () => Product.Uninstall(folder, settings, p => Report(1 - p)), () =>
                 Say("Framekeep is removed", (settings ? "Its settings and sign-ins are gone too. " : "") + "Your videos are still where you saved them.", "Close", Window.Close, null, null));
+        }
+
+        /// <summary>For a protected folder, such as Program Files: Windows asks, and a copy with permission takes over.</summary>
+        bool NeedsPermission()
+        {
+            if (Program.IsAdministrator || Product.CanChange(folder)) return false;
+            if (Program.StartAsAdministrator(installing, folder, choice.IsChecked == true)) Window.Close();
+            else Failed("Windows needs your permission", "Only an administrator can change " + folder + ". Press Back to try again, and choose Yes when Windows asks"
+                + (installing && !updating ? ", or choose a different folder." : "."));
+            return true;
         }
 
         /// <summary>Its files can't be replaced while it's open, so offer to close it.</summary>
@@ -228,7 +238,8 @@ namespace FramekeepSetup
 
         void OpenApp()
         {
-            Process.Start(new ProcessStartInfo(Product.Exe(folder)) { WorkingDirectory = folder });
+            // Through Explorer, so that Framekeep never gets administrator rights from the installer.
+            Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + Product.Exe(folder) + "\"");
             Window.Close();
         }
 

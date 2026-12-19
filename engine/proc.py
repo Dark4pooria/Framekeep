@@ -151,3 +151,45 @@ def run(args, cwd=None, on_line=None, cancel=None, low_priority=False, timeout=N
     if timed_out.is_set():
         raise TimeoutError(f"{args[0]} took longer than {timeout} seconds")
     return Result(code, "".join(kept), "".join(err_tail))
+
+
+class _ShellExecuteInfo(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("fMask", ctypes.c_ulong),
+        ("hwnd", wintypes.HWND),
+        ("lpVerb", wintypes.LPCWSTR),
+        ("lpFile", wintypes.LPCWSTR),
+        ("lpParameters", wintypes.LPCWSTR),
+        ("lpDirectory", wintypes.LPCWSTR),
+        ("nShow", ctypes.c_int),
+        ("hInstApp", wintypes.HINSTANCE),
+        ("lpIDList", ctypes.c_void_p),
+        ("lpClass", wintypes.LPCWSTR),
+        ("hkeyClass", wintypes.HKEY),
+        ("dwHotKey", wintypes.DWORD),
+        ("hIcon", wintypes.HANDLE),
+        ("hProcess", wintypes.HANDLE),
+    ]
+
+
+KEEP_PROCESS, NO_ERROR_WINDOW = 0x40, 0x400
+PERMISSION_REFUSED = 1223
+
+
+def run_as_administrator(args, timeout, verb="runas") -> int | None:
+    """Windows asks the person first. Returns the exit code, or None if they said no."""
+    info = _ShellExecuteInfo(cbSize=ctypes.sizeof(_ShellExecuteInfo), fMask=KEEP_PROCESS | NO_ERROR_WINDOW, lpVerb=verb,
+                             lpFile=str(args[0]), lpParameters=subprocess.list2cmdline(str(a) for a in args[1:]), nShow=0)
+    if not ctypes.WinDLL("shell32", use_last_error=True).ShellExecuteExW(ctypes.byref(info)):
+        if ctypes.get_last_error() == PERMISSION_REFUSED:
+            return None
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        if _k32.WaitForSingleObject(wintypes.HANDLE(info.hProcess), int(timeout * 1000)):
+            raise TimeoutError(f"{args[0]} took longer than {timeout} seconds")
+        code = wintypes.DWORD()
+        _k32.GetExitCodeProcess(wintypes.HANDLE(info.hProcess), ctypes.byref(code))
+        return code.value
+    finally:
+        _k32.CloseHandle(info.hProcess)

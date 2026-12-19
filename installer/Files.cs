@@ -79,16 +79,48 @@ namespace FramekeepSetup
                     Size / 1e6 + 50, drive.Name.TrimEnd('\\'), drive.AvailableFreeSpace / 1e6));
         }
 
+        /// <summary>Whether this folder can be changed without Windows asking for permission. Program Files can't.</summary>
+        public static bool CanChange(string folder)
+        {
+            while (!Directory.Exists(folder)) folder = Path.GetDirectoryName(folder);
+            var probe = Path.Combine(folder, ".framekeep-" + Guid.NewGuid().ToString("N"));
+            try { Directory.CreateDirectory(probe); }
+            catch (UnauthorizedAccessException) { return false; }
+            Quietly(() => Directory.Delete(probe));
+            return true;
+        }
+
+        static void NeedsChanging(string folder)
+        {
+            if (!CanChange(folder)) throw new Problem("Windows only lets an administrator change " + folder + ".");
+        }
+
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int access, bool inherit, int id);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process, int form, StringBuilder path, ref int size);
+
+        /// <summary>Where a program was started from. Unlike Process.MainModule, also when it runs as administrator.</summary>
+        static string PathOf(Process process)
+        {
+            var handle = OpenProcess(0x1000, false, process.Id);
+            if (handle == IntPtr.Zero) return null; // it just closed
+            try
+            {
+                var path = new StringBuilder(1024);
+                int size = path.Capacity;
+                return QueryFullProcessImageName(handle, 0, path, ref size) ? path.ToString() : null;
+            }
+            finally { CloseHandle(handle); }
+        }
+
         /// <summary>The program, or its tools, running from this folder.</summary>
         public static List<Process> Running(string folder)
         {
-            var found = new List<Process>();
-            foreach (var process in Programs.SelectMany(Process.GetProcessesByName))
+            return Programs.SelectMany(Process.GetProcessesByName).Where(p =>
             {
-                try { if (IsInside(folder, process.MainModule.FileName)) found.Add(process); }
-                catch (Exception) { } // it just closed, or it belongs to someone else
-            }
-            return found;
+                var path = PathOf(p);
+                return path != null && IsInside(folder, path);
+            }).ToList();
         }
 
         static bool IsInside(string folder, string path)
@@ -113,14 +145,13 @@ namespace FramekeepSetup
         public static void Install(string folder, bool desktop, Action<double> progress, CancellationToken cancel)
         {
             Check(folder);
+            NeedsChanging(folder);
             if (Running(folder).Count > 0) throw new Problem("Framekeep is still open. Close it, then try again.");
             bool isNew = !Directory.Exists(folder);
             var stage = Path.Combine(folder, ".installing-" + Guid.NewGuid().ToString("N"));
             try
             {
-                try { Directory.CreateDirectory(stage); }
-                catch (UnauthorizedAccessException) { throw new Problem("Windows only lets an administrator change " + folder + ". Choose a different folder."); }
-
+                Directory.CreateDirectory(stage);
                 var files = new List<string>();
                 long done = 0, total = Size;
                 using (var zip = new ZipArchive(OpenPayload()))
@@ -227,6 +258,7 @@ namespace FramekeepSetup
         /// <summary>Remove only what was installed. Videos and anything else in the folder stay.</summary>
         public static void Uninstall(string folder, bool settings, Action<double> progress)
         {
+            NeedsChanging(folder);
             if (Running(folder).Count > 0) throw new Problem("Framekeep is still open. Close it, then try again.");
             var files = ReadList(folder);
             if (files.Count > 0)

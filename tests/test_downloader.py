@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -271,6 +272,29 @@ class ErrorTests(unittest.TestCase):
 
     def test_unknown_error_keeps_the_detail(self):
         self.assertIn("Odd thing", str(explain(f"ERROR: [youtube] {ID}: Odd thing; please report this", YOUTUBE)))
+
+
+class UpdateTests(unittest.TestCase):
+    def update(self, protected, code):
+        with mock.patch.object(downloader.paths, "can_change", return_value=not protected), \
+             mock.patch.object(downloader.proc, "run", return_value=mock.Mock(code=code, stdout="2026.12.12")) as run, \
+             mock.patch.object(downloader.proc, "run_as_administrator", return_value=code) as asked:
+            try:
+                return downloader.update_downloader(), asked.called
+            except DownloadError as e:
+                return e.code, asked.called
+
+    def test_asks_for_permission_only_in_a_protected_folder(self):
+        self.assertEqual(self.update(protected=False, code=0), ("2026.12.12", False))
+        self.assertEqual(self.update(protected=True, code=0), ("2026.12.12", True))
+
+    def test_tells_a_refusal_from_a_failure(self):
+        self.assertEqual(self.update(protected=True, code=None), ("permission", True))
+        self.assertEqual(self.update(protected=True, code=1), ("network", True))
+
+    def test_knows_which_folders_are_protected(self):
+        self.assertFalse(downloader.paths.can_change(Path(os.environ["ProgramFiles"])))
+        self.assertTrue(downloader.paths.can_change(Path(__file__).parent))
 
 
 if __name__ == "__main__":
