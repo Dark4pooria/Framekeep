@@ -107,3 +107,4 @@ For a new version, change `VERSION` in `engine/__init__.py` and push an annotate
 ## What it's built on
 
 [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org), [Deno](https://deno.com), [Python](https://www.python.org), [pywebview](https://pywebview.flowrl.com), [PyObjC](https://pyobjc.readthedocs.io) and [PyInstaller](https://pyinstaller.org). Their licences are listed in [installer/licences.txt](installer/licences.txt).
+The film in the picture of the editor is [Big Buck Bunny](https://peach.blender.org), © 2008 Blender Foundation, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
