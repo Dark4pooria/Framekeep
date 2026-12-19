@@ -2,13 +2,15 @@
 import os
 import sys
 import time
+from types import SimpleNamespace
 
 import webview
+from webview import dom
 
 from engine import APP_NAME, paths, signin, system
 from engine.api import Api
 
-BACK, TEXT = 0x1F1F1F, 0xF3F3F3  # --room and --ink in ui/style.css
+BACK, TEXT = 0x121212, 0xF4F4F4  # --room and --ink in ui/style.css
 
 if system.MAC:
     from engine import mac_window
@@ -57,15 +59,22 @@ def main():
             ctypes.windll.dwmapi.DwmSetWindowAttribute(
                 ctypes.c_void_p(handle), attribute, ctypes.byref(ctypes.c_int(value)), 4)
 
+    def take_files():
+        """Hear about files dropped into the window. pywebview's own way to ask for that runs eval in the page, which
+        the page's rules forbid, so ui/editor.js sends the event and this is only where it arrives."""
+        window.dom._elements["document"] = SimpleNamespace(_event_handlers={"drop": [api._dropped]})
+        dom._dnd_state["num_listeners"] = 1
+
     def stop_anyway() -> bool:
         if system.MAC:
-            return mac_window.confirm("Downloads are still running. Quit Framekeep and stop them?", "Stop and quit", "Keep downloading")
-        return window.create_confirmation_dialog("Downloads are still running", "Close Framekeep and stop them?")
+            return mac_window.confirm("Framekeep is still working. Quit it and stop what it’s doing?", "Stop and quit", "Keep working")
+        return window.create_confirmation_dialog("Framekeep is still working", "Close it and stop what it’s doing?")
 
     def closing():
         if api._queue.busy() and not stop_anyway():
             return False
         api._queue.stop_all()
+        api._library.stop()
         signin.close()
         if system.MAC:  # Quit ends the app right after this, so the tidying up can't wait until later
             api._lookup.set()
@@ -76,6 +85,7 @@ def main():
 
     window.events.before_show += colour_title_bar
     window.events.closing += closing
+    window.events.loaded += take_files
     webview.start(private_mode=True)
     api._lookup.set()
     api._queue.wipe()

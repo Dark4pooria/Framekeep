@@ -1,5 +1,8 @@
 """What the interface can ask for. Every answer is {"ok": ..., "data" or "error": ...}."""
+import base64
 import functools
+import json
+import os
 import shutil
 import tempfile
 import threading
@@ -7,8 +10,11 @@ import time
 import traceback
 from pathlib import Path
 
-from . import VERSION, downloader, encoder, jobs, paths, session, settings, system, thumbs, updates
+from . import VERSION, downloader, editing, encoder, jobs, library, paths, session, settings, system, thumbs, updates
 from .sites import ACCOUNTS, DownloadError, in_words, parse_link, site_of
+
+
+CLIP = ("start", "end", "volume", "fade_in", "fade_out")  # what the timeline says of a clip, besides its video
 
 
 def _answer(method):
@@ -30,6 +36,8 @@ class Api:
         self._queue = jobs.Queue()
         self._found = {}  # video ID -> (time, info), for the last few links
         self._lookup = threading.Event()
+        self._library = library.Library()
+        self._recent = {}  # key -> (path, what's in it)
         self._window = None
         self._signin = None  # the signin module, when running in the real window
         self._version = None
@@ -147,6 +155,88 @@ class Api:
         if not path or not path.is_file():
             raise DownloadError("That file has been moved or deleted.")
         return path
+
+    # The editor
+
+    @_answer
+    def choose_videos(self):
+        import webview
+        kinds = ";".join(f"*.{kind}" for kind in library.KINDS)
+        chosen = self._window and self._window.create_file_dialog(
+            webview.FileDialog.OPEN, directory=settings.load()["folder"], allow_multiple=True, file_types=(f"Videos ({kinds})",))
+        return self._open(chosen or ())
+
+    def _open(self, files) -> dict:
+        """Open what can be opened, and say what was wrong with the rest."""
+        opened, problems = [], []
+        for file in files:
+            try:
+                opened.append(self._library.open(Path(file)).view())
+            except DownloadError as e:
+                problems.append(str(e))
+        return {"opened": opened, "problems": problems}
+
+    @_answer
+    def open_finished(self, job_id):
+        return self._open([self._finished(job_id)])
+
+    @_answer
+    def recent_videos(self):
+        """The newest videos in the folder that downloads are saved to."""
+        found = library.recent(Path(settings.load()["folder"]))
+        self._recent = {str(i): path for i, path in enumerate(found)}
+        return [{"key": key, "name": path.stem} for key, path in self._recent.items()]
+
+    @_answer
+    def recent_picture(self, key):
+        path = self._recent[key]
+        media = encoder.inspect(path)
+        picture = library.still_of(path, media, paths.JOBS_DIR / "editor" / f"recent-{int(key)}.jpg") if media.video else b""
+        return {"duration": media.duration, "picture": f"data:image/jpeg;base64,{base64.b64encode(picture).decode()}" if picture else ""}
+
+    @_answer
+    def open_recent(self, key):
+        return self._open([self._recent[key]])
+
+    @_answer
+    def open_videos(self):
+        return self._library.views()
+
+    @_answer
+    def make_copy(self, source_id):
+        """For a video that turns out not to play in the window."""
+        self._library.make_copy(self._library.find(source_id))
+
+    @_answer
+    def keep_edit(self, clips, name):
+        """Remember the timeline, so that it's still there after a crash or the next day."""
+        kept = [{**{key: clip[key] for key in CLIP}, "path": str(self._library.find(clip["source"]).path)} for clip in clips]
+        paths.DATA_DIR.mkdir(parents=True, exist_ok=True)
+        new = paths.EDIT_FILE.with_suffix(".new")
+        new.write_text(json.dumps({"name": str(name), "clips": kept}, ensure_ascii=False), encoding="utf-8")
+        os.replace(new, paths.EDIT_FILE)
+
+    @_answer
+    def last_edit(self):
+        try:
+            kept = json.loads(paths.EDIT_FILE.read_text(encoding="utf-8"))
+            wanted = [(str(clip["path"]), {key: float(clip[key]) for key in CLIP}) for clip in kept["clips"]]
+            name = str(kept["name"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        found = self._open(dict.fromkeys(path for path, _ in wanted))
+        ids = {view["file"]: view["id"] for view in found["opened"]}
+        return {**found, "name": name, "clips": [{**clip, "source": ids[path]} for path, clip in wanted if path in ids]}
+
+    @_answer
+    def save_edit(self, clips, quality, name):
+        return self._queue.add_edit(clips=editing.read_clips(clips, self._library.find), quality=int(quality),
+                                    title=" ".join(str(name).split()) or "My video", folder=Path(settings.load()["folder"])).view()
+
+    def _dropped(self, event):
+        """Files dragged into the window. Only Python gets to see where they are."""
+        files = [file["pywebviewFullPath"] for file in event["dataTransfer"]["files"] if file.get("pywebviewFullPath")]
+        self._window.run_js(f"editor.dropped({json.dumps(self._open(files))})")
 
     @_answer
     def choose_folder(self):

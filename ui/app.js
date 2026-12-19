@@ -23,11 +23,13 @@ async function ask(name, ...args) {
   return answer.data;
 }
 
-function toast(text) {
-  $("toast").textContent = text;
+function toast(text, action) { // action: { label, run }
+  $("toast-text").textContent = text;
+  $("toast-action").hidden = !action;
+  if (action) { $("toast-action").textContent = action.label; $("toast-action").onclick = () => { $("toast").hidden = true; action.run(); }; }
   $("toast").hidden = false;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { $("toast").hidden = true; }, 6000);
+  toast.timer = setTimeout(() => { $("toast").hidden = true; }, action ? 9000 : 6000);
 }
 /* Run something and show the problem if it fails */
 const attempt = (work) => async (...args) => { try { return await work(...args); } catch (e) { toast(e.message); } };
@@ -63,7 +65,6 @@ function nativeName(key, name) {
 /* The film barcode: a whole film squeezed into stripes, one per moment.
    Each scene is a length, then its shots as the colours at the top, middle and bottom of the frame. */
 const FILM = [
-  [4, ["#080808", "#0d0d0e", "#080808"]],
   [34, ["#26315f", "#8b5a80", "#2a2433"], ["#3b4a86", "#d98a7c", "#40303c"]],
   [26, ["#8fb4cf", "#d8cfae", "#9a7440"], ["#a9c6d6", "#e6c98c", "#7c5a35"]],
   [30, ["#2c4a3a", "#3f6b45", "#1c2a1d"], ["#7f9f7a", "#35563c", "#1a2a20"]],
@@ -73,7 +74,6 @@ const FILM = [
   [28, ["#c9d3dc", "#e8eaec", "#9aa9b8"], ["#aebccb", "#dfe5ea", "#76889c"]],
   [20, ["#3a0f0c", "#d4502a", "#240a08"], ["#2a0d0a", "#f0a03a", "#5a1a10"]],
   [27, ["#5c6f9b", "#e6a58a", "#4a3b50"], ["#f0c9a0", "#c56b6f", "#3a2c42"]],
-  [8, ["#060606", "#151515", "#060606"]],
 ];
 
 function drawFilm(canvas, width, height, stripe) {
@@ -100,7 +100,9 @@ function drawFilm(canvas, width, height, stripe) {
 }
 const drawReel = () => {
   const { width } = $("reel").getBoundingClientRect();
-  if (width && $("reel").width !== Math.round(width * devicePixelRatio)) drawFilm($("reel"), Math.round(width * devicePixelRatio), 96, Math.max(2, Math.round(3 * devicePixelRatio)));
+  if (!width || $("reel").width === Math.round(width * devicePixelRatio)) return;
+  drawFilm($("reel"), Math.round(width * devicePixelRatio), 96, Math.max(2, Math.round(3 * devicePixelRatio)));
+  shine();
 };
 let blank = "";
 function blankPicture() { // stands in for a video without a picture of its own
@@ -118,6 +120,31 @@ function change(work) {
   setTimeout(once, 150); // never wait long for an animation
 }
 
+/* Fill a canvas with a picture, cropping what doesn't fit */
+function cover(brush, picture) {
+  const { width, height } = brush.canvas, w = picture.naturalWidth || picture.videoWidth || picture.width, h = picture.naturalHeight || picture.videoHeight || picture.height;
+  const scale = Math.max(width / w, height / h);
+  brush.drawImage(picture, (width - w * scale) / 2, (height - h * scale) / 2, w * scale, h * scale);
+}
+
+/* What's open lights the window around it */
+const lamp = $("room").getContext("2d");
+let light = $("reel"), fading = 0;
+function shine(picture = light) {
+  light = picture;
+  if (document.documentElement.dataset.mode !== "edit") fadeTo(picture); // the editor has a light of its own
+}
+function fadeTo(picture) {
+  cancelAnimationFrame(fading);
+  let left = still.matches || document.hidden ? 1 : 30;
+  const step = () => {
+    lamp.globalAlpha = left === 1 ? 1 : 0.14;
+    if (picture === $("reel")) lamp.drawImage(picture, 0, 0, lamp.canvas.width, lamp.canvas.height); else cover(lamp, picture);
+    if (--left) fading = requestAnimationFrame(step);
+  };
+  step();
+}
+
 function show(view) {
   const typing = document.activeElement === $("link");
   document.body.className = view === "home" ? "home" : view === "finding" ? "working finding" : "working";
@@ -128,7 +155,7 @@ function show(view) {
   // Moving the box drops its focus. Once there's something to look at, the focus goes there instead.
   if (view === "video" || view === "listing") $(view === "video" ? "title" : "listing-title").focus({ preventScroll: true });
   else if (typing) $("link").focus();
-  if (view !== "video") document.documentElement.style.removeProperty("--accent");
+  if (view !== "video") { document.documentElement.style.removeProperty("--accent"); shine($("reel")); }
   drawReel();
 }
 
@@ -198,7 +225,6 @@ function showVideo(found) {
   track = usualTrack(found.tracks);
   setShape(found.width, found.height);
   $("thumb").src = blankPicture();
-  $("glow").hidden = true;
   drawAccounts();
   drawChoices();
   listTracks();
@@ -218,9 +244,8 @@ async function loadPicture(found) {
   img.src = address || blankPicture();
   await img.decode().catch(() => { img.src = blankPicture(); return img.decode(); });
   const shrink = (width, height) => {
-    const c = make("canvas", { width, height }), scale = Math.max(width / img.naturalWidth, height / img.naturalHeight);
-    const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
-    c.getContext("2d").drawImage(img, (width - w) / 2, (height - h) / 2, w, h);
+    const c = make("canvas", { width, height });
+    cover(c.getContext("2d"), img);
     return c;
   };
   pictures.set(found.id, shrink(392, 220).toDataURL("image/jpeg", 0.85));
@@ -229,8 +254,7 @@ async function loadPicture(found) {
   $("thumb").src = img.src;
   if (!found.width || !found.height) setShape(img.naturalWidth, img.naturalHeight);
   const tiny = shrink(32, 18);
-  $("glow").src = tiny.toDataURL();
-  $("glow").hidden = false;
+  shine(tiny);
   const accent = strongestColour(tiny);
   if (accent) document.documentElement.style.setProperty("--accent", accent);
 }
@@ -306,6 +330,7 @@ function listTracks() {
 
 /* Downloads */
 function status(job) {
+  if (job.edited && job.state === "burning") return "Saving your edit";
   const speed = job.speed ? `, ${(job.speed / 1e6).toFixed(1)} MB/s` : "";
   switch (job.state) {
     case "waiting": return "Waiting";
@@ -314,12 +339,12 @@ function status(job) {
     case "burning": return job.language ? `Adding ${job.language} subtitles` : job.sound_only ? "Making the MP3" : job.converting ? "Converting" : "Saving";
     case "done": return `Saved${job.sound_only ? " as MP3" : job.language ? ` with ${job.language}` : job.quality_name}`;
     case "cancelled": return "Cancelled";
-    default: return "Stopped";
+    default: return job.error || "Stopped";
   }
 }
 
 const ACTIONS = {
-  active: [["close", "Cancel", "cancel"]], done: [["folder", "Show in folder", "show_in_folder"]],
+  active: [["close", "Cancel", "cancel"]], done: [["scissors", "Edit", "edit"], ["folder", "Show in folder", "show_in_folder"]],
   failed: [["again", "Try again", "retry"]], cancelled: [["again", "Start again", "retry"]],
 };
 
@@ -327,6 +352,7 @@ function actionButton(className, name, label, command, job) {
   const button = make("button", { type: "button", className, title: label, ariaLabel: `${label}: ${job.title}` }, name ? icon(name) : label);
   button.addEventListener("click", attempt(async () => {
     if (command === "sign_in") return signIn(job.site);
+    if (command === "edit") return editor.openJob(job.id);
     await ask(command, job.id);
     await refresh();
   }));
@@ -358,13 +384,12 @@ function drawJobs() {
     if (card.dataset.key === key || (active && ACTIVE.has(card.dataset.key?.split(" ")[0]))) continue; // keep buttons in place while progress updates
     card.dataset.key = key;
     card.className = `card ${job.state}`;
-    card.querySelectorAll("button, .why").forEach((el) => el.remove());
-    const set = ACTIONS[job.state] ?? ACTIONS.active;
-    if (job.state === "failed") frame.append(make("p", { className: "why", textContent: job.error, title: job.error, tabIndex: 0 }));
+    card.querySelectorAll("button").forEach((el) => el.remove());
+    const set = (ACTIONS[job.state] ?? ACTIONS.active).filter(([, , command]) => command !== "edit" || !job.sound_only);
     if (job.state === "done") frame.append(actionButton("play", "play", "Play", "play", job));
-    if (!active) frame.append(actionButton("drop", "close", "Remove from the list", "remove", job));
     if (job.error_code === "signin") line.append(actionButton("act", "", "Sign in", "sign_in", job));
     line.append(...set.map(([name, label, command]) => actionButton("act", name, label, command, job)));
+    if (!active) line.append(actionButton("act drop", "close", "Remove from the list", "remove", job));
   }
   for (const card of [...list.children]) if (!seen.has(card.dataset.id)) card.remove();
   $("strip").hidden = !state.jobs.length;
@@ -375,6 +400,7 @@ async function refresh() {
   state = await ask("state");
   drawJobs();
   drawAccounts();
+  editor.follow(state.jobs);
   // Only keep checking while something can change, so an idle app uses no CPU.
   if (state.jobs.some((j) => ACTIVE.has(j.state))) { clearTimeout(timer); timer = setTimeout(attempt(refresh), 400); }
 }
@@ -535,9 +561,10 @@ new ResizeObserver(drawReel).observe($("reel"));
 function drawFolder() {
   $("folder").textContent = settings.folder.split(mac ? "/" : "\\").filter(Boolean).at(-1);
   $("change-folder").title = settings.folder;
+  editor.drawFolder();
 }
 
-attempt(async () => {
+addEventListener("DOMContentLoaded", attempt(async () => { // once editor.js is here too
   ({ settings, mac, app_version: appVersion } = await ask("start"));
   $("app-text").textContent = `Version ${appVersion}.`;
   document.documentElement.classList.toggle("mac", mac);
@@ -546,4 +573,4 @@ attempt(async () => {
   for (const name of ["size", "position"]) document.querySelector(`[name=${name}][value=${settings[name]}]`).checked = true;
   await refresh();
   $("link").focus();
-})();
+}));

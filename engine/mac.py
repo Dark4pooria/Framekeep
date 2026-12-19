@@ -24,6 +24,7 @@ SUBTITLE_FONT, SUBTITLE_BOLD = "Helvetica Neue", 1  # libass falls back to other
 # FFmpeg's names for the Mac's own video engine, with the encoder's settings.
 GPU_DECODER, GPU_ENCODER = "videotoolbox", "h264_videotoolbox"
 GPU_OPTIONS = ["-q:v", "62", "-bf", "2"]
+GPU_FINER = ["-q:v", "68"]  # for edits, whose picture has usually been through this once already
 
 
 # Subtitles

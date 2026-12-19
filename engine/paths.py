@@ -18,6 +18,7 @@ DENO = BIN_DIR / f"deno{_END}"
 DATA_DIR = system.data_folder()
 JOBS_DIR = DATA_DIR / "jobs"
 SETTINGS_FILE = DATA_DIR / "settings.json"
+EDIT_FILE = DATA_DIR / "edit.json"  # the editor's timeline, so it's still there next time
 # A Mac app has to stay exactly as it was signed, so there an updated yt-dlp lives with the settings.
 UPDATED_YTDLP = DATA_DIR / "bin" / YTDLP.name
 

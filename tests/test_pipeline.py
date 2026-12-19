@@ -58,6 +58,12 @@ class EncoderTests(unittest.TestCase):
         self.assertEqual((media.video, media.audio, media.width, media.height, media.duration, media.simple),
                          ("h264", "aac", 1080, 1920, 62.5, True))
         self.assertFalse(encoder.parse_media("  Stream #0:0: Video: h264 (High 10), yuv420p10le(tv), 64x64").simple)
+        self.assertEqual((media.fps, media.matrix, media.hdr, media.mono, media.shown), (30, "bt709", False, False, (1080, 1920)))
+        odd = encoder.parse_media("""  Stream #0:0: Video: h264 (High), yuv420p(progressive), 720x576 [SAR 16:15 DAR 4:3], 1916 kb/s, 29.84 fps, 29.97 tbr, 11988 tbn
+  Stream #0:1: Audio: aac (LC), 44100 Hz, mono, fltp""")
+        self.assertEqual((odd.fps, odd.shown, odd.matrix, odd.mono), (29.97, (768, 576), "", True))
+        phone = encoder.parse_media("  Stream #0:0: Video: hevc (Main 10), yuv420p10le(tv, bt2020nc/bt2020/arib-std-b67), 1920x1080, 30.01 fps, 600 tbr, 600 tbn")
+        self.assertEqual((phone.fps, phone.matrix, phone.hdr, phone.simple), (30.01, "bt2020nc", True, False))
         self.assertEqual(encoder.parse_media("  Stream #0:1: Video: mjpeg, yuvj420p, 500x500 (attached pic)").video, "")
 
 

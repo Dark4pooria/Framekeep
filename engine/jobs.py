@@ -1,5 +1,5 @@
 """The queue: one download and one burn-in at a time, so the next video can
-download while the current one is being burned in."""
+download while the current one is being burned in. Edits wait for their turn among the burn-ins."""
 import itertools
 import json
 import queue
@@ -11,7 +11,7 @@ import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import downloader, encoder, paths, proc, subtitles, system
+from . import downloader, editing, encoder, paths, proc, subtitles, system
 from .sites import YOUTUBE, DownloadError, Site, in_words, site_of
 
 LINKS_EXPIRE = 60 * 60  # download links last two hours on BiliBili, six on YouTube; refresh well before
@@ -97,6 +97,31 @@ class Job:
                 "file": self.output.name if self.output else None, "gpu": self.used_gpu}
 
 
+@dataclass
+class EditJob:
+    """What's on the editor's timeline, to be saved as one video."""
+    id: int
+    title: str
+    clips: list
+    quality: int  # the length of the short side, or 0 to keep it
+    folder: Path
+    state: str = "ready"
+    progress: float | None = None
+    error: str = ""
+    error_code: str = ""
+    output: Path | None = None
+    used_gpu: bool | None = None
+    cancel: threading.Event = field(default_factory=threading.Event)
+
+    work = Job.work
+
+    def view(self) -> dict:
+        shape = editing.shape_of(self.clips, self.quality)
+        return {"id": self.id, "video_id": f"edit {self.id}", "edited": True, "title": self.title, "quality": min(shape.width, shape.height),
+                "state": self.state, "progress": self.progress, "error": self.error, "error_code": self.error_code,
+                "file": self.output.name if self.output else None, "gpu": self.used_gpu}
+
+
 class Queue:
     def __init__(self):
         self.jobs: dict[int, Job] = {}
@@ -117,12 +142,19 @@ class Queue:
         self._download.put(job)
         return job
 
+    def add_edit(self, **details) -> EditJob:
+        job = EditJob(id=next(self._ids), **details)
+        self.jobs[job.id] = job
+        self._burn.put(job)
+        return job
+
     def retry(self, job_id: int) -> None:
         job = self.jobs[job_id]
         if job.state in ("failed", "cancelled"):
             job.cancel = threading.Event()
-            job.state, job.error, job.error_code, job.progress = "waiting", "", "", None
-            self._download.put(job)
+            edited = isinstance(job, EditJob)
+            job.state, job.error, job.error_code, job.progress = "ready" if edited else "waiting", "", "", None
+            (self._burn if edited else self._download).put(job)
 
     def stop(self, job_id: int) -> None:
         job = self.jobs[job_id]
@@ -144,7 +176,9 @@ class Queue:
 
     def _end(self, job, state, error="", code=""):
         shutil.rmtree(job.work, ignore_errors=True)
-        job.files, job.cues, job.progress, job.speed, job.held = [], [], None, None, False
+        if isinstance(job, Job):
+            job.files, job.cues, job.speed, job.held = [], [], None, False
+        job.progress = None
         job.error, job.error_code, job.state = error, code, state
 
     def _work(self, source, step):
@@ -204,6 +238,8 @@ class Queue:
 
     def _do_burn(self, job):
         job.state, job.progress = "burning", 0.0
+        if isinstance(job, EditJob):
+            return self._make_edit(job)
         found = encoder.inspect(job.files[0])
         sound = encoder.inspect(job.files[1]) if len(job.files) > 1 else found
         if not (sound.audio if job.sound_only else found.video):
@@ -253,6 +289,29 @@ class Queue:
             if result.code == 0:
                 return
         raise DownloadError(self._encode_error(result.stderr))
+
+    def _make_edit(self, job):
+        def on_progress(fraction):
+            job.progress = fraction
+
+        job.folder.mkdir(parents=True, exist_ok=True)
+        stem = file_name(job.title, None)
+        part = job.folder / f"{stem} - unfinished {job.id}.mp4"
+        whole = editing.picture_untouched(job.clips, job.quality)
+        try:
+            for gpu in ([True, False] if not whole and encoder.gpu_available() else [False]):
+                job.used_gpu = None if whole else gpu
+                shutil.rmtree(job.work, ignore_errors=True)
+                job.work.mkdir(parents=True)
+                result = editing.make(job.clips, job.quality, job.title, job.work, part, on_progress, job.cancel, gpu)
+                if result.code == 0:
+                    break
+            else:
+                raise DownloadError(self._encode_error(result.stderr))
+            job.output = move_into_place(part, job.folder, stem)
+        finally:
+            part.unlink(missing_ok=True)
+        self._end(job, "done")
 
     @staticmethod
     def _encode_error(stderr):

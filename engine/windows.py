@@ -15,6 +15,7 @@ SUBTITLE_FONT, SUBTITLE_BOLD = "Segoe UI Semibold", 0  # libass falls back to ot
 GPU_DECODER, GPU_ENCODER = "cuda", "h264_nvenc"
 GPU_OPTIONS = ["-preset", "p4", "-tune", "hq", "-rc", "vbr", "-cq", "24", "-b:v", "0",
                "-bf", "3", "-b_ref_mode", "middle", "-rc-lookahead", "20", "-spatial-aq", "1"]
+GPU_FINER = ["-cq", "21"]  # for edits, whose picture has usually been through this once already
 
 _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
