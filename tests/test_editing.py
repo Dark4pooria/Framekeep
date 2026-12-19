@@ -12,7 +12,7 @@ from fractions import Fraction
 from pathlib import Path
 from unittest import mock
 
-from engine import api, editing, encoder, jobs, library, paths, sites
+from engine import api, editing, encoder, jobs, library, media_server, paths, sites
 
 Media, Clip = encoder.Media, editing.Clip
 
@@ -306,6 +306,19 @@ class EditTests(unittest.TestCase):
             time.sleep(.02)
         self.assertEqual(self.api._queue.jobs[job["id"]].state, "cancelled")
         self.assertFalse(list(self.videos.glob("stopped*")))
+
+
+class ServerTests(unittest.TestCase):
+    def test_it_never_asks_the_network_for_this_computers_name(self):
+        """On a Mac that takes half a minute, and macOS asks whether the app may look for devices nearby."""
+        with mock.patch("socket.gethostbyaddr", side_effect=AssertionError("looked up a name")), mock.patch("socket.getfqdn", side_effect=AssertionError("looked up a name")):
+            server = media_server.MediaServer(lambda *asked: None)
+        self.addCleanup(server._server.server_close)
+        self.addCleanup(server._server.shutdown)
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(server.address + "/anything/video", timeout=10)
+        self.assertEqual(caught.exception.code, 404)
+        caught.exception.close()
 
 
 class ErrorTests(unittest.TestCase):

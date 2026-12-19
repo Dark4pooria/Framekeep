@@ -8,6 +8,7 @@ import hmac
 import http.server
 import re
 import secrets
+import socketserver
 import threading
 from pathlib import Path
 
@@ -27,7 +28,7 @@ class MediaServer:
                 pass
 
             def do_GET(self):
-                host = f"127.0.0.1:{self.server.server_port}"
+                host = f"127.0.0.1:{self.server.server_address[1]}"
                 _, key, *rest = [*self.path.partition("?")[0].split("/"), ""]
                 allowed = self.headers.get("Host") == host and hmac.compare_digest(key.encode(), secret.encode())
                 found = find(*rest[:2]) if allowed and len(rest) == 3 else None
@@ -68,12 +69,14 @@ class MediaServer:
                         self.wfile.write(data)
                         left -= len(data)
 
-        class Server(http.server.ThreadingHTTPServer):
+        # Not Python's HTTPServer: it asks the network for this computer's name first, which on a Mac takes half a
+        # minute and has macOS ask whether the app may look for devices nearby.
+        class Server(socketserver.ThreadingTCPServer):
             daemon_threads = True
 
             def handle_error(self, request, client_address):
                 pass  # the window hung up, which it does all the time
 
         self._server = Server(("127.0.0.1", 0), Handler)
-        self.address = f"http://127.0.0.1:{self._server.server_port}/{secret}"
+        self.address = f"http://127.0.0.1:{self._server.server_address[1]}/{secret}"
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
