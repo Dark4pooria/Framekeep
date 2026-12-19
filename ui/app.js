@@ -128,8 +128,17 @@ function cover(brush, picture) {
 }
 
 /* What's open lights the window around it */
-const lamp = $("room").getContext("2d");
+const lamp = $("room").getContext("2d"), shade = Object.assign(document.createElement("canvas"), { width: 32, height: 18 }).getContext("2d");
 let light = $("reel"), fading = 0;
+function lightWith(picture, strength) {
+  shade.globalCompositeOperation = "copy";
+  if (picture === $("reel")) shade.drawImage(picture, 0, 0, 32, 18); else cover(shade, picture);
+  shade.globalCompositeOperation = "darken"; // a white picture would drown the words around it
+  shade.fillStyle = "#969696";
+  shade.fillRect(0, 0, 32, 18);
+  lamp.globalAlpha = strength;
+  lamp.drawImage(shade.canvas, 0, 0);
+}
 function shine(picture = light) {
   light = picture;
   if (document.documentElement.dataset.mode !== "edit") fadeTo(picture); // the editor has a light of its own
@@ -138,8 +147,7 @@ function fadeTo(picture) {
   cancelAnimationFrame(fading);
   let left = still.matches || document.hidden ? 1 : 30;
   const step = () => {
-    lamp.globalAlpha = left === 1 ? 1 : 0.14;
-    if (picture === $("reel")) lamp.drawImage(picture, 0, 0, lamp.canvas.width, lamp.canvas.height); else cover(lamp, picture);
+    lightWith(picture, left === 1 ? 1 : 0.14);
     if (--left) fading = requestAnimationFrame(step);
   };
   step();

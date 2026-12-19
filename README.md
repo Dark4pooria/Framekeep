@@ -1,6 +1,6 @@
 # Framekeep
 
-Saves videos from over a thousand sites as MP4, with the subtitles burned in if you want them, or just the sound as MP3. For Windows 11, and for Macs with an Apple chip.
+Saves videos from over a thousand sites as MP4, with the subtitles burned in if you want them, or just the sound as MP3. Then cut, join and boost them in its simple editor. For Windows 11, and for Macs with an Apple chip.
 
 ![Framekeep's start screen](docs/framekeep.png)
 
@@ -28,13 +28,38 @@ To remove it, sign out of both accounts in Framekeep's settings, then drag Frame
 
 1. Copy a video's link and press **Paste**. A link to a playlist, a channel or a page with several videos shows a list to pick from.
 2. Choose the quality and the subtitle language, or **Sound only**.
-3. Press **Download**. Downloads run along the bottom. You can add more while they work.
+3. Press **Download**. Downloads run along the bottom. You can add more while they work, and edit a finished one with its scissors.
 
 YouTube usually needs you to sign in, and BiliBili (bilibili.tv) needs it for 720p. Both are in **Settings**.
 
 If a site stops working, try **Settings > Downloader > Update**. Sites change often, and the downloader follows.
 
 Only save videos you have the right to save.
+
+## Editing
+
+![Framekeep's editor](docs/editor.png)
+
+Press **Edit** and open a video, or drop one into the window. Your videos are never changed: **Save the video** makes a new one.
+
+- **Cut a part out:** press **Select a section**, drag its two edges around the part, then press **Cut it out**. **Keep only this** does the opposite.
+- **Trim or split:** drag either end of a clip, or press **Split** to cut it at the white line. **Delete** removes the picked clip, and the rest closes up.
+- **Join videos:** press **Add a video** or the **+** at the end. Drag clips to put them in another order. Videos of different sizes and kinds can be mixed.
+- **Change the sound:** pick a clip and drag **Volume**, up to 400%. **Auto boost** finds the right loudness for you, and loud moments are held back so they don't crackle. You can also fade the sound in and out.
+
+Every step can be undone. The edit is kept when you close Framekeep.
+
+| Key | What it does |
+| --- | --- |
+| Space | Play or pause |
+| S | Split at the white line |
+| I and O | Start and end a section |
+| Delete | Delete the section or the clip |
+| Left and Right | Move one frame, or with Shift five seconds |
+| Up and Down | Go to the previous or next cut |
+| Ctrl+Z and Ctrl+Y | Undo and redo |
+
+On a Mac, use Cmd instead of Ctrl.
 
 ## What doesn't work
 
@@ -49,6 +74,7 @@ Only save videos you have the right to save.
 - Only the YouTube or BiliBili session is kept, encrypted for your Windows account or in your Mac's Keychain, and it is only ever sent to that site.
 - Links to this computer or your home network are refused, and so are instructions hidden inside links.
 - Every download is checked to be a real video or sound file before it is opened, and can't make the program read your other files.
+- Editing happens on your computer. The editor can only open the videos you pick, and no website or other computer can ask it for them.
 - Nothing is sent anywhere except to the sites you download from, and to GitHub when you press **Update** or **Look for updates**.
 - A new version is only put in if it's exactly the file that GitHub has in this project's releases.
 

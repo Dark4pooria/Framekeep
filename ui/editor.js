@@ -373,8 +373,7 @@ const editor = (() => {
     if (mode !== "edit" || !front.el.videoWidth || (strength < 1 && performance.now() - lit < 90)) return;
     lit = performance.now();
     cancelAnimationFrame(fading);
-    lamp.globalAlpha = strength;
-    cover(lamp, front.el);
+    lightWith(front.el, strength);
   }
 
   /* Where things are. `drawn` is what's on screen now, on its way to where it belongs. */
@@ -430,7 +429,11 @@ const editor = (() => {
     $("bench").hidden = any;
     $("screen").hidden = !any;
     $("desk").hidden = $("clip-panel").hidden = mode !== "edit" || !any;
-    if (!any) { if (mode === "edit") openBench(); drawn.clear(); return; }
+    if (!any) {
+      if (mode === "edit") { if (drawn.size) fadeTo($("reel")); openBench(); }
+      drawn.clear();
+      return;
+    }
     paintTimeline();
     drawTools();
     drawPanel();
@@ -642,7 +645,6 @@ const editor = (() => {
       $(id).querySelectorAll("input").forEach((input) => { input.checked = Number(input.value) === seconds; });
     }
     $("everywhere-part").hidden = !one || clips.length < 2 || clips.every((clip) => clip.volume === one.volume);
-    $("result-facts").textContent = `The video will be ${clock(total())} long.`;
   }
 
   let adjusting = null; // the slider makes one step to undo, however long it's moved about

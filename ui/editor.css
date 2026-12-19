@@ -78,7 +78,7 @@
 .zooming .slider::-webkit-slider-runnable-track { height: 4px; }
 .zooming .slider::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -5px; }
 
-.lane { position: relative; overflow: auto hidden; background: rgb(0 0 0 / .28); }
+.lane { position: relative; overflow: scroll hidden; background: rgb(0 0 0 / .28); }
 .film { position: relative; height: 164px; touch-action: none; }
 .ruler { position: sticky; left: 0; display: block; height: 30px; }
 .clips { position: absolute; left: 0; top: 34px; }
@@ -132,13 +132,13 @@
 .outcome { display: grid; gap: 18px; margin-top: 20px; }
 .outcome p { color: var(--soft); text-wrap: pretty; overflow-wrap: anywhere; user-select: text; }
 
-.dropzone { position: fixed; inset: 12px; z-index: 6; display: grid; place-items: center; border: 2px dashed rgb(255 255 255 / .75); border-radius: 18px; background: rgb(14 14 14 / .82); font: 600 28px/1.3 var(--display); letter-spacing: -.02em; pointer-events: none; }
+.dropzone { position: fixed; inset: 12px; z-index: 6; display: grid; place-items: center; border: 2px dashed rgb(255 255 255 / .75); border-radius: 18px; background: rgb(14 14 14 / .93); font: 600 28px/1.3 var(--display); letter-spacing: -.02em; pointer-events: none; }
 
 /* With a section selected, its own buttons take over, and everything to their left stays where it was */
 .tools:has(#marked:not([hidden])) :is(#add, #delete), .film:has(#section:not([hidden])) .clip .grip { display: none; }
 .film:has(#section:not([hidden])) .clip { cursor: default; }
 @media (max-width: 1180px) { .quick .button { padding: 0 8px; } .tools #new-edit span, .tools:has(#marked:not([hidden])) .zooming .slider { display: none; } .bench { padding: 44px 40px 20px; } }
-@media (max-height: 740px) { .bench { gap: 34px; padding-top: 36px; } .options { gap: 13px; } .options .level { margin-top: 2px; } .options .about { display: flex; gap: 14px; align-items: baseline; justify-content: space-between; } .options .about h1 { -webkit-line-clamp: 1; } .options .about p { flex: none; margin: 0; } .fades .segments span { height: 28px; } #result-facts { display: none; } #save .still { aspect-ratio: 21 / 9; } }
+@media (max-height: 740px) { .bench { gap: 34px; padding-top: 36px; } .options { gap: 13px; } .options .level { margin-top: 2px; } .options .about { display: flex; gap: 14px; align-items: baseline; justify-content: space-between; } .options .about h1 { -webkit-line-clamp: 1; } .options .about p { flex: none; margin: 0; } .fades .segments span { height: 28px; } #save .still { aspect-ratio: 21 / 9; } }
 @media (prefers-reduced-motion: reduce) { .clip.waiting::before { animation: none; } .recent img { transition: none; } }
 
 /* Messages stay off the timeline, over the middle of the picture */

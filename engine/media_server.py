@@ -68,7 +68,12 @@ class MediaServer:
                         self.wfile.write(data)
                         left -= len(data)
 
-        self._server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self._server.daemon_threads = True
+        class Server(http.server.ThreadingHTTPServer):
+            daemon_threads = True
+
+            def handle_error(self, request, client_address):
+                pass  # the window hung up, which it does all the time
+
+        self._server = Server(("127.0.0.1", 0), Handler)
         self.address = f"http://127.0.0.1:{self._server.server_port}/{secret}"
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
