@@ -2,7 +2,7 @@
 
 Saves videos from over a thousand sites as MP4, with the subtitles burned in if you want them, or just the sound as MP3. Then cut, join and boost them in its simple editor. For Windows 11, and for Macs with an Apple chip.
 
-![Framekeep's start screen](docs/framekeep.png)
+![Framekeep's list of downloads](docs/framekeep.png)
 
 ## Installing it on Windows
 
@@ -22,15 +22,17 @@ You need a Mac with an Apple chip (M1 or newer) and macOS 13 or later. It doesn'
 3. Open **System Settings > Privacy & Security**, scroll down and press **Open Anyway**. It's there for about an hour after your Mac blocked the app.
 
 To update, press **Settings > Look for updates**: Framekeep gets the new version from here, puts it in and opens again. Your settings, sign-ins and videos stay. Version 1.1.0 doesn't have that button, so do the steps above with a newer `Framekeep.dmg` instead. If your Mac then asks about the Keychain, that's Framekeep reading your saved sign-in: choose **Always Allow**.
-To remove it, sign out of both accounts in Framekeep's settings, then drag Framekeep from Applications to the Trash.
+To remove it, sign out on Framekeep's **YouTube** and **BiliBili** pages, then drag Framekeep from Applications to the Trash.
 
 ## Using it
 
-1. Copy a video's link and press **Paste**. A link to a playlist, a channel or a page with several videos shows a list to pick from.
+1. Copy a video's link and paste it anywhere in the window, or drop it in. A link to a playlist, a channel or a page with several videos shows a list to pick from.
 2. Choose the quality and the subtitle language, or **Sound only**.
-3. Press **Download**. Downloads run along the bottom. You can add more while they work, and edit a finished one with its scissors.
+3. Press **Download**. It joins the list under **Downloads**. You can add more while they work, and edit a finished one with its scissors.
 
-YouTube usually needs you to sign in, and BiliBili (bilibili.tv) needs it for 720p. Both are in **Settings**.
+The buttons along the bottom are for the download you picked in the list: play it, stop it or show it in its folder.
+
+YouTube usually needs you to sign in, and BiliBili (bilibili.tv) needs it for 720p. Both are on the left, under **Internet**.
 
 If a site stops working, try **Settings > Downloader > Update**. Sites change often, and the downloader follows.
 
@@ -40,10 +42,10 @@ Only save videos you have the right to save.
 
 ![Framekeep's editor](docs/editor.png)
 
-Press **Edit** and open a video, or drop one into the window. Your videos are never changed: **Save the video** makes a new one.
+Press **Editor** on the left and open a video, or drop one into the window. **My videos** has the newest ones you saved. Your videos are never changed: **Save the video** makes a new one.
 
 - **Cut a part out:** press **Select a section**, drag its two edges around the part, then press **Cut it out**. **Keep only this** does the opposite.
-- **Trim or split:** drag either end of a clip, or press **Split** to cut it at the white line. **Delete** removes the picked clip, and the rest closes up.
+- **Trim or split:** drag either end of a clip, or press **Split** to cut it at the red line. **Delete** removes the picked clip, and the rest closes up.
 - **Join videos:** press **Add a video** or the **+** at the end. Drag clips to put them in another order. Videos of different sizes and kinds can be mixed.
 - **Change the sound:** pick a clip and drag **Volume**, up to 400%. **Auto boost** finds the right loudness for you, and loud moments are held back so they don't crackle. You can also fade the sound in and out.
 
@@ -52,11 +54,12 @@ Every step can be undone. The edit is kept when you close Framekeep.
 | Key | What it does |
 | --- | --- |
 | Space | Play or pause |
-| S | Split at the white line |
+| S | Split at the red line |
 | I and O | Start and end a section |
 | Delete | Delete the section or the clip |
 | Left and Right | Move one frame, or with Shift five seconds |
 | Up and Down | Go to the previous or next cut |
+| F | Fill the window with the picture, and back |
 | Ctrl+Z and Ctrl+Y | Undo and redo |
 
 On a Mac, use Cmd instead of Ctrl.

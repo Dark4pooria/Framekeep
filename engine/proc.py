@@ -4,6 +4,7 @@ Each tool runs in a group of its own (see windows.py and mac.py). Closing the gr
 the tool and everything it started, even if the app itself dies, so nothing is ever left
 running in the background.
 """
+import os
 import subprocess
 import threading
 from collections import deque
@@ -38,6 +39,8 @@ def run_steady(args, **options) -> Result:
 def run(args, cwd=None, on_line=None, cancel=None, low_priority=False, timeout=None) -> Result:
     """Run `args` to completion.
 
+    cwd: the folder to work in, also for temporary files. yt-dlp unpacks itself into 30 MB of them
+        and leaves them behind when it's killed, so they have to be where the app clears up.
     on_line: called with each stdout line. Lines it returns True for are not kept.
     cancel: a threading.Event. Setting it kills the tool and raises Cancelled.
     timeout: seconds before the tool is killed and TimeoutError is raised.
@@ -51,6 +54,7 @@ def run(args, cwd=None, on_line=None, cancel=None, low_priority=False, timeout=N
     try:
         p = group.start(
             [str(a) for a in args], low_priority, cwd=cwd,
+            env={**os.environ, **dict.fromkeys(("TEMP", "TMP", "TMPDIR"), str(cwd))} if cwd else None,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding="utf-8", errors="replace",
         )

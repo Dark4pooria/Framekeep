@@ -29,6 +29,11 @@ class RunTests(unittest.TestCase):
                      on_line=lambda l: l.startswith("p:") and not seen.append(l))
         self.assertEqual((seen, r.stdout.strip()), (["p:1"], "keep"))
 
+    def test_temporary_files_stay_in_the_working_folder(self):
+        with tempfile.TemporaryDirectory() as work:
+            r = proc.run([PY, "-c", "import tempfile; print(tempfile.gettempdir())"], cwd=work)
+            self.assertTrue(Path(r.stdout.strip()).samefile(work))
+
     def test_cancel_kills_the_tool_and_its_children(self):
         child = "import subprocess,sys,time; c=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']);" \
                 "print(c.pid, flush=True); time.sleep(60)"

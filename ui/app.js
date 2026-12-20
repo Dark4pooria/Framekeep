@@ -8,7 +8,8 @@ const ACTIVE = new Set(["waiting", "downloading", "ready", "burning"]);
 const SVG = "http://www.w3.org/2000/svg";
 
 let settings = {}, mac = false, appVersion = "", video = null, track = null, listing = null, state = { jobs: [] }, timer = 0, lookup = 0;
-const pictures = new Map(); // video ID -> small picture, for the downloads strip
+let selected = null, newest = 0; // the download that the buttons along the bottom are about
+const pictures = new Map(); // video ID -> small picture, for the list of downloads
 
 /* Talking to the app */
 const inWindow = location.protocol === "file:";
@@ -98,26 +99,64 @@ function drawFilm(canvas, width, height, stripe) {
     }
   }
 }
-const drawReel = () => {
-  const { width } = $("reel").getBoundingClientRect();
-  if (!width || $("reel").width === Math.round(width * devicePixelRatio)) return;
-  drawFilm($("reel"), Math.round(width * devicePixelRatio), 96, Math.max(2, Math.round(3 * devicePixelRatio)));
-  shine();
-};
 let blank = "";
 function blankPicture() { // stands in for a video without a picture of its own
   if (!blank) { const c = document.createElement("canvas"); drawFilm(c, 480, 270, 5); blank = c.toDataURL("image/jpeg", 0.8); }
   return blank;
 }
 
-/* What's on screen. "home" until the first link, then the link box moves up and the stage does the work. */
+/* What's on screen: the page picked on the left. Downloads shows one of five things in its turn. */
+const PAGES = { downloads: "Downloads", editor: "Editor", videos: "My videos", youtube: "YouTube", bilibili: "BiliBili", sites: "All sites", settings: "Settings" };
+let page = "downloads", view = "queue", said = {}; // the view is queue, finding, notice, listing or video
 const still = matchMedia("(prefers-reduced-motion: reduce)");
-function change(work) {
-  if (!document.startViewTransition || still.matches || document.hidden) return work();
-  let done = false;
-  const once = () => { if (!done) { done = true; work(); } };
-  document.startViewTransition(once).ready.catch(() => {}); // skipped when another change follows quickly
-  setTimeout(once, 150); // never wait long for an animation
+
+function drawPage() {
+  const inside = page === "downloads" ? view : page, empty = inside === "queue" && !state.jobs.length;
+  const shown = {
+    start: empty || inside === "finding" || inside === "notice", queue: inside === "queue" && !empty, listing: inside === "listing", viewer: inside === "video",
+    videos: inside === "videos", account: inside in ACCOUNTS, sites: inside === "sites", settings: inside === "settings", cutting: inside === "editor",
+  };
+  for (const [id, on] of Object.entries(shown)) $(id).hidden = !on;
+  document.documentElement.dataset.page = page;
+  for (const button of document.querySelectorAll(".side [data-page]")) {
+    if (button.dataset.page === page) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
+  }
+  $("page-title").textContent = PAGES[page];
+  $("link-form").hidden = page === "sites";
+  $("site-field").hidden = page !== "sites";
+  $("back").hidden = page !== "downloads" || view === "queue";
+  $("back").lastElementChild.textContent = listing && view !== "listing" ? "Back to the list" : "Back";
+  if (!shown.start) return;
+  const { text, action } = empty ? { text: "Drop a video link here", action: { label: "Paste link", run: paste } } : said;
+  $("start").className = `empty ${empty ? "" : inside}`;
+  $("start-text").textContent = text;
+  $("start-action").hidden = !action;
+  if (action) { $("start-action").textContent = action.label; $("start-action").onclick = action.run; }
+  $("start-more").hidden = !empty;
+}
+
+function openPage(next) {
+  if (page === next) { if (next === "downloads") show("queue"); return; }
+  page = next;
+  drawPage();
+  editor.shown(page === "editor");
+  if (page in ACCOUNTS) drawAccounts();
+  if (page === "videos") editor.openVideos();
+  if (page === "sites") openSites();
+  if (page === "settings") openSettings();
+}
+
+function show(next) { // on the Downloads page, whether or not that's the one open now
+  if (next === "queue") lookup++; // whatever is still being looked for isn't wanted any more
+  if (next === "queue" && view !== "queue") $("link").value = "";
+  view = next;
+  drawPage();
+  shine(view === "video" ? light : dusk);
+  if (page !== "downloads") return;
+  // What had the focus may have gone, so it moves to what there is to look at.
+  const at = document.activeElement, lost = at === document.body || !at.getClientRects().length;
+  const now = view === "video" ? "title" : view === "listing" ? "listing-title" : !lost ? null : $("queue").hidden ? "start" : "queue";
+  if (now) $(now).focus({ preventScroll: true });
 }
 
 /* Fill a canvas with a picture, cropping what doesn't fit */
@@ -127,21 +166,32 @@ function cover(brush, picture) {
   brush.drawImage(picture, (width - w * scale) / 2, (height - h * scale) / 2, w * scale, h * scale);
 }
 
-/* What's open lights the window around it */
-const lamp = $("room").getContext("2d"), shade = Object.assign(document.createElement("canvas"), { width: 32, height: 18 }).getContext("2d");
-let light = $("reel"), fading = 0;
+/* The open video colours the sidebar, as if it stood behind it. Without one, that's the sky at dusk. */
+const small = () => Object.assign(document.createElement("canvas"), { width: 32, height: 18 });
+const dusk = small(), shade = small().getContext("2d"), lamp = $("room").getContext("2d");
+{
+  const brush = dusk.getContext("2d"), sky = brush.createLinearGradient(0, 0, 3, 18);
+  ["#f6b9b4", "#f8cdb4", "#d9dbe6", "#c9d8ea", "#f4e2bd", "#e6e5ea"].forEach((colour, i) => sky.addColorStop(i / 5, colour));
+  brush.fillStyle = sky;
+  brush.fillRect(0, 0, 32, 18);
+}
+let light = dusk, fading = 0;
 function lightWith(picture, strength) {
   shade.globalCompositeOperation = "copy";
-  if (picture === $("reel")) shade.drawImage(picture, 0, 0, 32, 18); else cover(shade, picture);
-  shade.globalCompositeOperation = "darken"; // a white picture would drown the words around it
-  shade.fillStyle = "#969696";
+  cover(shade, picture);
+  shade.globalCompositeOperation = "lighten"; // a dark picture would drown the words in front of it
+  shade.fillStyle = "#8a8a8a";
   shade.fillRect(0, 0, 32, 18);
+  shade.globalCompositeOperation = "source-over"; // and turn it all grey
+  shade.globalAlpha = 0.4;
+  shade.drawImage(dusk, 0, 0);
+  shade.globalAlpha = 1;
   lamp.globalAlpha = strength;
   lamp.drawImage(shade.canvas, 0, 0);
 }
-function shine(picture = light) {
+function shine(picture) {
   light = picture;
-  if (document.documentElement.dataset.mode !== "edit") fadeTo(picture); // the editor has a light of its own
+  if (page !== "editor") fadeTo(picture); // the editor has a light of its own
 }
 function fadeTo(picture) {
   cancelAnimationFrame(fading);
@@ -153,24 +203,9 @@ function fadeTo(picture) {
   step();
 }
 
-function show(view) {
-  const typing = document.activeElement === $("link");
-  document.body.className = view === "home" ? "home" : view === "finding" ? "working finding" : "working";
-  $(view === "home" ? "home-slot" : "top-slot").append($("link-form"));
-  $("start").hidden = !["home", "finding", "notice"].includes(view);
-  $("listing").hidden = view !== "listing";
-  $("viewer").hidden = $("inspector").hidden = view !== "video";
-  // Moving the box drops its focus. Once there's something to look at, the focus goes there instead.
-  if (view === "video" || view === "listing") $(view === "video" ? "title" : "listing-title").focus({ preventScroll: true });
-  else if (typing) $("link").focus();
-  if (view !== "video") { document.documentElement.style.removeProperty("--accent"); shine($("reel")); }
-  drawReel();
-}
-
-function say(text, action) {
-  $("notice-text").textContent = text;
-  $("notice-action").hidden = !action;
-  if (action) { $("notice-action").textContent = action.label; $("notice-action").onclick = action.run; }
+function openDownloads(next) {
+  if (page !== "downloads") openPage("downloads");
+  show(next);
 }
 
 async function lookUp(link, item = 0) {
@@ -179,18 +214,17 @@ async function lookUp(link, item = 0) {
   const mine = ++lookup;
   if (!item && !listing?.entries.some((e) => e.link === link)) listing = null;
   $("link").value = link;
-  say("Finding the video…");
-  change(() => show("finding"));
+  said = { text: "Finding the video…" };
+  openDownloads("finding");
   try {
     const found = await ask("look_up", link, item);
     if (mine !== lookup) return;
-    if (found.entries) { listing = { ...found, link }; change(showListing); } else change(() => showVideo(found));
+    if (found.entries) { listing = { ...found, link }; showListing(); } else showVideo(found);
   } catch (e) {
     if (mine !== lookup) return;
-    say(e.message, e.code === "signin" ? signInButton(/bilibili\.tv/i.test(link) ? "bilibili" : "youtube", link)
-      : listing ? { label: "Back to the list", run: () => change(showListing) }
-        : e.code === "link" ? null : { label: "Try again", run: () => lookUp(link, item) });
-    change(() => show("notice"));
+    said = { text: e.message, action: e.code === "signin" ? signInButton(/bilibili\.tv/i.test(link) ? "bilibili" : "youtube", link)
+      : e.code === "link" ? null : { label: "Try again", run: () => lookUp(link, item) } };
+    show("notice");
   }
 }
 
@@ -215,8 +249,8 @@ function showListing() {
 function showVideo(found) {
   video = found;
   found.qualities.length = Math.min(found.qualities.length, 6); // best first; nobody misses 144p
+  light = dusk; // until its own picture is here
   show("video");
-  $("back").hidden = !listing;
   $("title").textContent = $("title").title = found.title;
   $("facts").replaceChildren(...[found.site_name, found.channel !== found.title && found.channel, found.duration && clock(found.duration)]
     .filter(Boolean).map((textContent) => make("span", { textContent })));
@@ -258,16 +292,13 @@ async function loadPicture(found) {
   };
   pictures.set(found.id, shrink(392, 220).toDataURL("image/jpeg", 0.85));
   drawJobs();
-  if (video !== found || !address) return;
+  if (video !== found || view !== "video" || !address) return;
   $("thumb").src = img.src;
   if (!found.width || !found.height) setShape(img.naturalWidth, img.naturalHeight);
-  const tiny = shrink(32, 18);
-  shine(tiny);
-  const accent = strongestColour(tiny);
-  if (accent) document.documentElement.style.setProperty("--accent", accent);
+  shine(shrink(32, 18));
 }
 
-/* The picture's main hue, at a fixed lightness so the text on the button is always easy to read */
+/* A picture's main hue, at a fixed lightness so it always stands out on a dark clip */
 function strongestColour(canvas) {
   const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height), hues = new Array(24).fill(0);
   const linear = (c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -330,82 +361,116 @@ function listTracks() {
   const rows = query ? [] : [trackRow(null)];
   for (const [kind, heading] of GROUPS) {
     const group = matches.filter((t) => t.kind === kind);
-    if (group.length) rows.push(make("h3", { textContent: heading }), ...group.map(trackRow));
+    if (group.length) rows.push(make("h4", { textContent: heading }), ...group.map(trackRow));
   }
   if (!matches.length) rows.push(make("p", { className: "none", textContent: `No language matches “${$("search").value.trim()}”.` }));
   $("tracks").replaceChildren(...rows);
 }
 
 /* Downloads */
+const percent = (job) => (job.progress == null ? "" : `${Math.floor(job.progress * 100)}%`);
+const speed = (job) => (job.speed ? `${(job.speed / 1e6).toFixed(1)} MB/s` : "");
+const listed = (...parts) => parts.filter(Boolean).join(", ");
 function status(job) {
-  if (job.edited && job.state === "burning") return "Saving your edit";
-  const speed = job.speed ? `, ${(job.speed / 1e6).toFixed(1)} MB/s` : "";
   switch (job.state) {
     case "waiting": return "Waiting";
-    case "downloading": return job.held ? `Waiting for ${job.site_name}` : `Downloading${speed}`;
+    case "downloading": return job.held ? `Waiting for ${job.site_name}` : listed("Downloading", percent(job), speed(job));
     case "ready": return "Next in line";
-    case "burning": return job.language ? `Adding ${job.language} subtitles` : job.sound_only ? "Making the MP3" : job.converting ? "Converting" : "Saving";
-    case "done": return `Saved${job.sound_only ? " as MP3" : job.language ? ` with ${job.language}` : job.quality_name}`;
+    case "burning": return listed(job.edited ? "Saving your edit" : job.language ? `Adding ${job.language} subtitles` : job.sound_only ? "Making the MP3" : job.converting ? "Converting" : "Saving", percent(job));
+    case "done": return job.language && !job.sound_only ? `Saved with ${job.language} subtitles` : "Saved";
     case "cancelled": return "Cancelled";
     default: return job.error || "Stopped";
   }
 }
 
 const ACTIONS = {
-  active: [["close", "Cancel", "cancel"]], done: [["scissors", "Edit", "edit"], ["folder", "Show in folder", "show_in_folder"]],
+  active: [["close", "Cancel", "cancel"]], done: [["play", "Play", "play"], ["scissors", "Edit", "edit"], ["folder", "Show in folder", "show_in_folder"]],
   failed: [["again", "Try again", "retry"]], cancelled: [["again", "Start again", "retry"]],
 };
 
+const act = attempt(async (command, job) => {
+  if (command === "sign_in") return signIn(job.site);
+  if (command === "edit") return editor.openJob(job.id);
+  await ask(command, job.id);
+  await refresh();
+});
 function actionButton(className, name, label, command, job) {
   const button = make("button", { type: "button", className, title: label, ariaLabel: `${label}: ${job.title}` }, name ? icon(name) : label);
-  button.addEventListener("click", attempt(async () => {
-    if (command === "sign_in") return signIn(job.site);
-    if (command === "edit") return editor.openJob(job.id);
-    await ask(command, job.id);
-    await refresh();
-  }));
+  button.addEventListener("click", () => act(command, job));
   return button;
+}
+
+function makeRow(job) {
+  const row = make("li", {}, make("div", { className: "name" }, make("div", { className: "still" }, ...["latent", "arrived", "finished"].map((className) => make("img", { className, alt: "" }))),
+    make("h3", { textContent: job.title, title: job.title })), make("span", { className: "quality", textContent: job.sound_only ? "MP3" : qualityName(job.quality) }),
+  make("div", { className: "line" }, make("p", { className: "status" }), make("i", { className: "meter" })), make("div", { className: "acts" }));
+  row.dataset.id = job.id;
+  row.addEventListener("click", (e) => { if (!e.target.closest("button")) pickJob(job.id); });
+  row.addEventListener("focusin", () => { if (selected !== job.id) { selected = job.id; drawJobs(); } }); // without scrolling, which would move the button away from the mouse
+  row.addEventListener("dblclick", (e) => { if (!e.target.closest("button") && picked()?.state === "done") act("play", job); });
+  return row;
 }
 
 function drawJobs() {
   const list = $("jobs"), seen = new Set();
   for (const job of state.jobs) { // oldest first, each added in front, so the newest leads
     seen.add(String(job.id));
-    job.quality_name = job.quality ? ` in ${qualityName(job.quality)}` : "";
-    let card = list.querySelector(`[data-id="${job.id}"]`);
-    if (!card) {
-      card = make("li", {}, make("div", { className: "still" }, ...["latent", "arrived", "finished"].map((className) => make("img", { className, alt: "" })),
-        make("span", { className: "percent" })), make("h3", { textContent: job.title, title: job.title }),
-      make("div", { className: "line" }, make("p", { className: "status" })));
-      card.dataset.id = job.id;
-      list.prepend(card);
-    }
-    const picture = pictures.get(job.video_id) ?? blankPicture(), frame = card.querySelector(".still"), line = card.querySelector(".line");
-    if (card.querySelector("img").src !== picture) card.querySelectorAll("img").forEach((img) => { img.src = picture; });
+    let row = list.querySelector(`[data-id="${job.id}"]`);
+    if (!row) list.prepend(row = makeRow(job));
+    if (job.id === selected) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current");
+    const picture = pictures.get(job.video_id) ?? blankPicture(), frame = row.querySelector(".still"), acts = row.querySelector(".acts");
+    if (row.querySelector("img").src !== picture) row.querySelectorAll("img").forEach((img) => { img.src = picture; });
     const active = ACTIVE.has(job.state), working = job.state === "burning" || job.state === "ready";
     frame.style.setProperty("--arrived", job.state === "downloading" ? job.progress ?? 0 : working || job.state === "done" ? 1 : 0);
     frame.style.setProperty("--finished", job.state === "done" ? 1 : job.state === "burning" ? job.progress ?? 0 : 0);
-    card.querySelector(".percent").textContent = active && job.progress != null ? `${Math.floor(job.progress * 100)}%` : "";
-    const text = status(job), said = card.querySelector(".status");
-    if (said.textContent !== text) said.textContent = said.title = text;
+    row.querySelector(".meter").hidden = !active || job.progress == null;
+    row.querySelector(".meter").style.setProperty("--part", job.progress ?? 0);
+    const text = status(job), words = row.querySelector(".status");
+    if (words.textContent !== text) words.textContent = text;
     const key = `${job.state} ${job.error_code}`;
-    if (card.dataset.key === key || (active && ACTIVE.has(card.dataset.key?.split(" ")[0]))) continue; // keep buttons in place while progress updates
-    card.dataset.key = key;
-    card.className = `card ${job.state}`;
-    card.querySelectorAll("button").forEach((el) => el.remove());
+    if (row.dataset.key === key || (active && ACTIVE.has(row.dataset.key?.split(" ")[0]))) continue; // keep buttons in place while progress updates
+    row.dataset.key = key;
+    row.className = `row ${job.state}`;
+    row.querySelectorAll("button").forEach((el) => el.remove());
+    if (job.error_code === "signin") row.querySelector(".line").append(actionButton("button", "", "Sign in", "sign_in", job));
     const set = (ACTIONS[job.state] ?? ACTIONS.active).filter(([, , command]) => command !== "edit" || !job.sound_only);
-    if (job.state === "done") frame.append(actionButton("play", "play", "Play", "play", job));
-    if (job.error_code === "signin") line.append(actionButton("act", "", "Sign in", "sign_in", job));
-    line.append(...set.map(([name, label, command]) => actionButton("act", name, label, command, job)));
-    if (!active) line.append(actionButton("act drop", "close", "Remove from the list", "remove", job));
+    acts.append(...set.map(([name, label, command]) => actionButton("act", name, label, command, job)));
+    if (!active) acts.append(actionButton("act", "close", "Remove from the list", "remove", job));
   }
-  for (const card of [...list.children]) if (!seen.has(card.dataset.id)) card.remove();
-  $("strip").hidden = !state.jobs.length;
+  for (const row of [...list.children]) if (!seen.has(row.dataset.id)) row.remove();
+  if (page === "downloads" && view === "queue" && $("queue").hidden === state.jobs.length > 0) drawPage();
+  drawDeck();
+}
+
+/* The buttons along the bottom: about the picked download, which is the newest until another is clicked */
+const picked = () => state.jobs.find((job) => job.id === selected);
+const beside = (way) => state.jobs[state.jobs.indexOf(picked()) - way]; // the list is newest first
+function pickJob(id) {
+  selected = id;
+  drawJobs();
+  $("jobs").querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+}
+function drawDeck() {
+  const job = picked(), active = job && ACTIVE.has(job.state), done = job?.state === "done", part = active ? job.progress ?? 0 : 0;
+  $("job-back").disabled = !job || !beside(-1);
+  $("job-on").disabled = !job || !beside(1);
+  $("job-play").disabled = $("job-folder").disabled = !done;
+  $("job-stop").disabled = !active;
+  $("job-name").textContent = job?.title ?? "";
+  $("job-trough").style.setProperty("--part", part);
+  $("job-trough").ariaValueNow = done ? 100 : Math.floor(part * 100);
+  for (const [id, label] of [["job-play", "Play"], ["job-stop", "Stop"], ["job-folder", "Show in folder"]]) $(id).ariaLabel = job ? `${label}: ${job.title}` : label;
+  $("job-trough").ariaLabel = job ? `Progress of ${job.title}` : "Progress";
+  $("job-time").textContent = !job ? "" : active ? listed(percent(job), speed(job)) || "Waiting" : { done: "Saved", cancelled: "Cancelled" }[job.state] ?? "Not saved";
 }
 
 async function refresh() {
   clearTimeout(timer);
-  state = await ask("state");
+  const news = await ask("state"), was = state.jobs.indexOf(picked());
+  state = news;
+  const last = state.jobs.at(-1)?.id ?? 0;
+  if (last > newest) selected = newest = last;
+  else if (!picked()) selected = state.jobs[Math.max(0, was - 1)]?.id ?? null; // it's gone: the one that took its place
   drawJobs();
   drawAccounts();
   editor.follow(state.jobs);
@@ -422,10 +487,13 @@ const SIGNED_OUT = {
 function drawAccounts() {
   const signedIn = state.signed_in;
   if (!signedIn) return;
-  for (const [key, name] of Object.entries(ACCOUNTS)) {
-    $(`${key}-account`).textContent = signedIn[key] ? "Sign out" : "Sign in";
-    $(`${key}-text`).textContent = signedIn[key]
-      ? `Signed in. Only the ${name} session is kept, ${mac ? "in your Mac’s Keychain" : "encrypted for your Windows account"}.` : SIGNED_OUT[key];
+  for (const key of Object.keys(ACCOUNTS)) $(`${key}-state`).textContent = signedIn[key] ? "Signed in" : "";
+  if (page in ACCOUNTS) {
+    $("account-icon").setAttribute("href", `#icon-${page}`);
+    $("account-name").textContent = ACCOUNTS[page];
+    $("account-button").textContent = signedIn[page] ? "Sign out" : "Sign in";
+    $("account-text").textContent = signedIn[page]
+      ? `You’re signed in. Only the ${ACCOUNTS[page]} session is kept, ${mac ? "in your Mac’s Keychain" : "encrypted for your Windows account"}.` : SIGNED_OUT[page];
   }
   const best = video?.qualities[0]?.height, limited = video?.site === "bilibili" && best < 720;
   $("quality-note").hidden = !limited;
@@ -451,15 +519,14 @@ const signIn = attempt(async (site, retryLink) => {
   if (retryLink) lookUp(retryLink);
 });
 
-async function openSettings() {
+const openSettings = attempt(async () => {
   $("usual").value = settings.quality;
-  $("settings").showModal();
   const about = await ask("about");
   $("downloader-text").textContent = `Version ${about.downloader}. Update it if links stop working.`;
   $("encoder-text").textContent = about.gpu
     ? `Adding subtitles and changing formats runs on ${mac ? "your Mac’s video engine, so the rest of the Mac" : "your NVIDIA graphics card, so the rest of the PC"} stays free.`
     : `No usable ${mac ? "video engine" : "NVIDIA card"} was found, so converting runs on the processor, limited to a quarter of it.`;
-}
+});
 
 /* Sites tried with real links. The search covers everything the downloader knows. */
 const TRIED = [
@@ -490,9 +557,8 @@ function drawSites() {
 }
 
 const openSites = attempt(async () => {
-  $("site-search").value = "";
   drawSites();
-  $("sites").showModal();
+  $("site-search").focus();
   known ??= await ask("sites");
   drawSites();
 });
@@ -500,12 +566,23 @@ const openSites = attempt(async () => {
 $("link-form").addEventListener("submit", (e) => { e.preventDefault(); lookUp($("link").value); });
 $("link").addEventListener("paste", () => setTimeout(() => lookUp($("link").value)));
 $("link").addEventListener("focus", () => $("link").select());
-$("paste").addEventListener("click", attempt(async () => {
+const paste = attempt(async () => {
   const text = await ask("clipboard");
   if (!text) return toast("The clipboard has no text. Copy a video link first.");
   await lookUp(text);
-}));
-$("back").addEventListener("click", () => change(showListing));
+});
+const LINK = /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/i;
+addEventListener("paste", (e) => { // anywhere in the window, without clicking the link box first
+  const text = e.clipboardData.getData("text").trim();
+  if (!e.target.closest?.("input:not([type=radio]):not([type=range])") && !document.querySelector("dialog[open]") && LINK.test(text)) lookUp(text);
+});
+for (const button of document.querySelectorAll(".side [data-page]")) button.addEventListener("click", () => openPage(button.dataset.page));
+$("back").addEventListener("click", () => {
+  lookup++; // as in show
+  if (listing && view !== "listing") return showListing();
+  listing = null;
+  show("queue");
+});
 $("search").addEventListener("input", listTracks);
 document.querySelectorAll("#kind input, #looks input").forEach((i) => i.addEventListener("change", drawChoices));
 $("download").addEventListener("click", attempt(async () => {
@@ -515,21 +592,35 @@ $("download").addEventListener("click", attempt(async () => {
     await ask("download", video.id, track?.key ?? null, Number(chosen("quality") ?? 0), chosen("size"), chosen("position"), sound);
     if (track && !sound) Object.assign(settings, { language: track.key.split("-")[0], kind: track.kind });
     await refresh();
-    $("jobs").scrollLeft = 0;
+    if (listing) showListing(); else show("queue"); // where the next one is picked, or where this one can be seen
+    $("queue").scrollTop = 0;
   } finally { $("download").disabled = false; }
 }));
-$("jobs").addEventListener("wheel", (e) => { if (!e.deltaX) $("jobs").scrollLeft += e.deltaY; }, { passive: true });
+for (const [id, command] of [["job-play", "play"], ["job-stop", "cancel"], ["job-folder", "show_in_folder"]]) $(id).addEventListener("click", () => act(command, picked()));
+for (const [id, way, other] of [["job-back", -1, "job-on"], ["job-on", 1, "job-back"]]) $(id).addEventListener("click", () => {
+  pickJob(beside(way).id);
+  $("job-said").textContent = `${picked().title}, ${status(picked())}`;
+  if ($(id).disabled) $(other).focus();
+});
+$("job-list").addEventListener("click", () => openDownloads("queue"));
+addEventListener("keydown", (e) => {
+  if ($("queue").hidden || e.target.matches("input") || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+  e.preventDefault();
+  const next = beside(e.key === "ArrowUp" ? -1 : 1);
+  if (!next) return;
+  pickJob(next.id);
+  if (e.target.closest(".row")) $("jobs").querySelector("[aria-current] button")?.focus();
+});
 $("change-folder").addEventListener("click", attempt(async () => {
   settings.folder = await ask("choose_folder");
   drawFolder();
 }));
-$("open-settings").addEventListener("click", attempt(openSettings));
-for (const id of ["open-sites", "see-sites"]) $(id).addEventListener("click", openSites);
+$("see-sites").addEventListener("click", () => openPage("sites"));
 $("site-search").addEventListener("input", drawSites);
-for (const site of Object.keys(ACCOUNTS)) $(`${site}-account`).addEventListener("click", attempt(async () => {
-  if (state.signed_in[site]) { await ask("sign_out", site); return refresh(); }
-  $("settings").close();
-  await signIn(site);
+$("account-button").addEventListener("click", attempt(async () => {
+  if (!state.signed_in[page]) return signIn(page);
+  await ask("sign_out", page);
+  await refresh();
 }));
 $("usual").addEventListener("change", attempt(async () => { settings.quality = await ask("set_usual_quality", Number($("usual").value)); }));
 $("update").addEventListener("click", async () => {
@@ -564,7 +655,6 @@ $("look-for-updates").addEventListener("click", async () => {
   tell(answer);
   $("look-for-updates").disabled = false;
 });
-new ResizeObserver(drawReel).observe($("reel"));
 
 function drawFolder() {
   $("folder").textContent = settings.folder.split(mac ? "/" : "\\").filter(Boolean).at(-1);
@@ -573,6 +663,8 @@ function drawFolder() {
 }
 
 addEventListener("DOMContentLoaded", attempt(async () => { // once editor.js is here too
+  drawPage();
+  lightWith(dusk, 1);
   ({ settings, mac, app_version: appVersion } = await ask("start"));
   $("app-text").textContent = `Version ${appVersion}.`;
   document.documentElement.classList.toggle("mac", mac);

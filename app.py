@@ -10,7 +10,7 @@ from webview import dom
 from engine import APP_NAME, paths, signin, system
 from engine.api import Api
 
-BACK, TEXT = 0x121212, 0xF4F4F4  # --room and --ink in ui/style.css
+BACK, TEXT = 0xE3E3E6, 0x2B2C2F  # the title bar, as light as the bar along the bottom
 
 if system.MAC:
     from engine import mac_window
@@ -55,7 +55,7 @@ def main():
             return mac_window.colour_title_bar(window, BACK)
         bgr = lambda rgb: (rgb & 0xFF) << 16 | rgb & 0xFF00 | rgb >> 16
         handle = window.native.Handle.ToInt64()
-        for attribute, value in ((20, 1), (35, bgr(BACK)), (36, bgr(TEXT))):
+        for attribute, value in ((20, 0), (35, bgr(BACK)), (36, bgr(TEXT))):
             ctypes.windll.dwmapi.DwmSetWindowAttribute(
                 ctypes.c_void_p(handle), attribute, ctypes.byref(ctypes.c_int(value)), 4)
 

@@ -82,7 +82,7 @@ def fit_to_screen(window) -> None:
 def colour_title_bar(window, back: int) -> None:
     colour = cocoa.BrowserView.nscolor_from_hex(f"#{back:06X}")
     native = window.native
-    native.setAppearance_(AppKit.NSAppearance.appearanceNamed_(AppKit.NSAppearanceNameDarkAqua))
+    native.setAppearance_(AppKit.NSAppearance.appearanceNamed_(AppKit.NSAppearanceNameAqua))
     native.setTitlebarAppearsTransparent_(True)
     native.contentView().superview().subviews().lastObject().setBackgroundColor_(colour)
 

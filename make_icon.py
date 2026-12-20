@@ -4,7 +4,7 @@ import sys
 import zlib
 from pathlib import Path
 
-# Where each stripe ends, and its colour. Same as the logo in ui/index.html.
+# Where each stripe ends, and its colour. Same as the mark in installer/SetupWindow.xaml.
 STRIPES = [(7, (51, 66, 122)), (12, (199, 91, 122)), (19, (242, 176, 94)), (22, (241, 234, 216)), (28, (60, 156, 142)), (32, (29, 77, 96))]
 
 

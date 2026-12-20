@@ -23,7 +23,7 @@ def write(text, top, size, weight, shade):
 
 
 def draw():
-    colour(222, 222, 222).set()
+    colour(228, 231, 239).set()  # --canvas in ui/style.css
     AppKit.NSRectFill(NSMakeRect(0, 0, WIDTH, HEIGHT))
     start = 0
     for end, stripe in STRIPES:  # the logo's colours, across the top
