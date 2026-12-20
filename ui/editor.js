@@ -1078,7 +1078,7 @@ const editor = (() => {
     named = false;
   });
 
-  /* Links and files dragged in. The page never learns where a file is: the app does, and calls `dropped`. */
+  /* Links and files dragged in. A browser doesn’t tell a page where a dropped file is, only the app, which then calls `dropped`. */
   let hovering = 0, elsewhere = false; // whether the last file was dropped outside the editor
   const carries = (e, type) => e.dataTransfer?.types.includes(type);
   const welcome = (e) => carries(e, "Files") || carries(e, "text/uri-list") || carries(e, "text/plain");

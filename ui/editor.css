@@ -59,9 +59,9 @@ input.trough::-webkit-slider-thumb { width: 7px; height: 17px; border: 0; border
 .quick { display: flex; gap: 6px; }
 .quick .button { flex: 1 1 auto; padding: 3px 8px; }
 .sound .aside-note { margin-top: 9px; }
-.fades .segments { align-items: center; padding-left: 9px; }
+.fades .segments { position: relative; padding-left: 41px; }
 .fades .segments + .segments { margin-top: 6px; }
-.fades legend { float: left; width: 32px; padding: 0; color: var(--soft); }
+.fades legend { position: absolute; left: 9px; padding: 0; color: var(--soft); line-height: 26px; } /* Safari only takes it off the border like this */
 .fades .segments label { border-left: 1px solid #d5d7dc; }
 .fades .segments label:first-of-type span { border-radius: 0; }
 .fades .segments span { padding: 0 4px; font-variant-numeric: tabular-nums; }
