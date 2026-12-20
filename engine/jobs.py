@@ -148,9 +148,10 @@ class Queue:
         self._burn.put(job)
         return job
 
-    def retry(self, job_id: int) -> None:
+    def retry(self, job_id: int, folder: Path) -> None:
         job = self.jobs[job_id]
         if job.state in ("failed", "cancelled"):
+            job.folder = folder
             job.cancel = threading.Event()
             edited = isinstance(job, EditJob)
             job.state, job.error, job.error_code, job.progress = "ready" if edited else "waiting", "", "", None

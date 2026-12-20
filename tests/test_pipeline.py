@@ -278,8 +278,10 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.finish(job), "cancelled")
         time.sleep(0.5)
         self.assertEqual([p for p in self.out.rglob("*") if p.is_file()], [])
-        self.queue.retry(job.id)
+        elsewhere = self.out / "elsewhere"  # the folder chosen by then
+        self.queue.retry(job.id, elsewhere)
         self.assertEqual(self.finish(job), "done", job.error)
+        self.assertEqual(job.output.parent, elsewhere)
 
 
 if __name__ == "__main__":

@@ -136,7 +136,7 @@ class Api:
 
     @_answer
     def retry(self, job_id):
-        self._queue.retry(int(job_id))
+        self._queue.retry(int(job_id), Path(settings.load()["folder"]))
 
     @_answer
     def remove(self, job_id):

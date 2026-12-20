@@ -571,10 +571,13 @@ const paste = attempt(async () => {
   if (!text) return toast("The clipboard has no text. Copy a video link first.");
   await lookUp(text);
 });
-const LINK = /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/i;
+const LINK = /https?:\/\/[^\s<>"]+|^[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/i; // a link, or a message with one in it
 addEventListener("paste", (e) => { // anywhere in the window, without clicking the link box first
   const text = e.clipboardData.getData("text").trim();
-  if (!e.target.closest?.("input:not([type=radio]):not([type=range])") && !document.querySelector("dialog[open]") && LINK.test(text)) lookUp(text);
+  if (document.querySelector("dialog[open]") || !LINK.test(text)) return;
+  if (e.target.id === "site-search" && /^https?:/i.test(text)) e.preventDefault(); // a whole link isn't a site's name
+  else if (e.target.closest?.("input:not([type=radio]):not([type=range])")) return;
+  lookUp(text);
 });
 for (const button of document.querySelectorAll(".side [data-page]")) button.addEventListener("click", () => openPage(button.dataset.page));
 $("back").addEventListener("click", () => {

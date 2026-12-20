@@ -284,7 +284,7 @@ namespace FramekeepSetup
         static void RemoveSettings()
         {
             if (!Directory.Exists(DataFolder)) return;
-            foreach (var pattern in new[] { "session-*.bin", "session-*.new", "settings.json", "settings.new" }) // .new: half saved
+            foreach (var pattern in new[] { "session-*.bin", "session-*.new", "settings.json", "settings.new", "edit.json", "edit.new" }) // .new: half saved
                 foreach (var file in Directory.GetFiles(DataFolder, pattern)) Delete(file);
             foreach (var temporary in new[] { Path.Combine(DataFolder, "jobs"), Path.Combine(DataFolder, "update") })
                 Quietly(() => { if (Directory.Exists(temporary)) Directory.Delete(temporary, true); });

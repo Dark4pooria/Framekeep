@@ -186,7 +186,7 @@ const editor = (() => {
       });
       section = null;
       if (alone) { title = ""; named = false; }
-      if (zoom) reveal(time);
+      if (zoom) { gliding = null; paintTimeline(); reveal(time); } // there's nowhere to scroll to before the new clip is in its place
       watch();
       if (alone && had) toast("Opened as a new edit.", { label: "Bring back the last one", run: () => travel(past, future) });
       else if (had) toast(`Added to the end of your edit.`);
@@ -535,7 +535,11 @@ const editor = (() => {
       drawFilmstrip(brush, clip, source, w / span(clip), ...shown);
       drawWave(brush, clip, source, w / span(clip), ...shown);
     });
-    if (focused !== document.activeElement && focused.isConnected) focused.focus({ preventScroll: true }); // moving a clip takes the focus off it
+    if (focused !== document.activeElement && focused.isConnected) { // moving a clip takes the focus off it, and getting it back would pick it
+      const was = picked;
+      focused.focus({ preventScroll: true });
+      picked = was;
+    }
   }
   function drawFilmstrip(brush, clip, source, pace, from, to) {
     const { sheet, stills } = source;
@@ -1019,8 +1023,8 @@ const editor = (() => {
     frame.querySelector(".percent").textContent = working && job.progress != null ? `${Math.floor(job.progress * 100)}%` : "";
     drawBadge();
     $("open-save").textContent = working ? `Saving, ${Math.floor((job.progress ?? 0) * 100)}%` : "Save the video";
+    $("save-title").textContent = !job ? "Save the video" : { done: "Your video is ready", failed: "It wasn’t saved", cancelled: "Stopped" }[job.state] ?? "Saving your video";
     if (!job) return;
-    $("save-title").textContent = { done: "Your video is ready", failed: "It wasn’t saved", cancelled: "Stopped" }[job.state] ?? "Saving your video";
     $("outcome-text").textContent = job.state === "done" ? `Saved as “${job.file}” in your ${folderName()} folder.` : job.state === "failed" ? job.error : job.state === "cancelled" ? "Nothing was saved."
       : job.state === "ready" ? "It starts as soon as the current one is finished." : "You can close this and carry on. It keeps going in the background.";
     for (const [id, on] of [["play", job.state === "done"], ["show", job.state === "done"], ["stop", working], ["again", job.state === "failed" || job.state === "cancelled"]]) $(`outcome-${id}`).hidden = !on;
@@ -1044,7 +1048,7 @@ const editor = (() => {
   $("outcome-stop").addEventListener("click", attempt(async () => { await ask("cancel", job.id); await refresh(); }));
   $("outcome-again").addEventListener("click", attempt(async () => { await ask("retry", job.id); await refresh(); }));
   $("save-folder").addEventListener("click", () => $("change-folder").click());
-  $("save").addEventListener("close", () => { if (job && !ACTIVE.has(job.state)) job = null; $("save-title").textContent = "Save the video"; });
+  $("save").addEventListener("close", () => { if (job && !ACTIVE.has(job.state)) job = null; });
   function drawFolder() {
     $("save-folder").querySelector("b").textContent = folderName();
     $("save-folder").title = settings.folder;
