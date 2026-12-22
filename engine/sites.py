@@ -31,13 +31,15 @@ class Site:
     login_cookies: frozenset = frozenset()  # any of these is set only once an account is signed in
     signin_page: str = ""  # empty for a site the app can't sign in to
     open_login: str = ""  # for a site with no login page: brings up its login box, and says whether it's showing
+    quiet_page: str = ""  # a page of the site that runs nothing, to copy the sign-in from
 
 
 YOUTUBE = Site(
     "youtube", "YouTube", "youtube.com", "www.youtube.com", frozenset({"LOGIN_INFO"}),
     "https://accounts.google.com/ServiceLogin?" + urllib.parse.urlencode({
         "service": "youtube",
-        "continue": "https://www.youtube.com/signin?action_handle_signin=true&app=desktop&next=%2F"}))
+        "continue": "https://www.youtube.com/signin?action_handle_signin=true&app=desktop&next=%2Frobots.txt"}),
+    quiet_page="https://www.youtube.com/robots.txt")
 BILIBILI = Site(
     "bilibili", "BiliBili", "bilibili.tv", "www.bilibili.tv", frozenset({"SESSDATA", "DedeUserID"}),
     "https://www.bilibili.tv/en/",

@@ -66,6 +66,18 @@ def clear(site: Site) -> None:
         system.forget_secret(_file(site))
 
 
+def _renew(used: str, left: str, site: Site) -> None:
+    """Sites renew session cookies as they are used, so keep the ones a run left behind. When the login itself is
+    gone from them, the site has ended the sign-in: forget it, so that the app says so and offers a new one."""
+    with _lock:
+        if left in ("", used) or load(site) != used:  # cut short, unchanged, or signed out or in again meanwhile
+            return
+        if _has_login(left, site):
+            system.keep_secret(_file(site), left.encode())
+        else:
+            system.forget_secret(_file(site))
+
+
 @contextlib.contextmanager
 def cookie_args(folder: Path, site: Site):
     """yt-dlp arguments for the saved sign-in, or none when signed out."""
@@ -77,10 +89,7 @@ def cookie_args(folder: Path, site: Site):
     try:
         path.write_text(text, encoding="utf-8", newline="\n")
         yield ["--cookies", path]
-        # Sites renew session cookies as they are used. Keep the renewed ones.
         with contextlib.suppress(OSError):
-            renewed = path.read_text(encoding="utf-8")
-            if renewed != text and _has_login(renewed, site) and signed_in(site):
-                save(renewed, site)
+            _renew(text, path.read_text(encoding="utf-8"), site)
     finally:
         path.unlink(missing_ok=True)

@@ -1,16 +1,18 @@
 import tempfile
+import threading
 import unittest
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
-from engine import paths, session, system
+from engine import paths, session, signin, system
 from engine.sites import BILIBILI, YOUTUBE, Site
 
 LOGIN = {"name": "LOGIN_INFO", "value": "s3cret", "domain": ".youtube.com", "path": "/", "secure": True,
          "httponly": True, "expires": 2000000000}
 
 
-class SessionTests(unittest.TestCase):
+class Case(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -26,6 +28,8 @@ class SessionTests(unittest.TestCase):
             for site in (YOUTUBE, BILIBILI, Site("example.com", "example.com")):
                 self.addCleanup(session.clear, site)
 
+
+class SessionTests(Case):
     def test_only_youtube_cookies_are_kept(self):
         text = session.to_netscape([LOGIN, {**LOGIN, "domain": ".google.com"}, {**LOGIN, "domain": "notyoutube.com"},
                                     {**LOGIN, "value": "a\nb"}], YOUTUBE)
@@ -54,13 +58,32 @@ class SessionTests(unittest.TestCase):
             raise RuntimeError
         self.assertEqual(list(self.dir.glob("*.txt")), [])
 
-    def test_renewed_cookies_are_kept_and_signed_out_ones_are_not(self):
+    def use(self, leaves, meanwhile=lambda: None):
+        """One run of yt-dlp, which `leaves` this in its file. An empty one was cut short."""
+        with session.cookie_args(self.dir, YOUTUBE) as args:
+            meanwhile()
+            Path(args[1]).write_text(session.to_netscape(leaves, YOUTUBE) if leaves is not None else "", encoding="utf-8")
+
+    def test_renewed_cookies_are_kept(self):
         session.save(session.to_netscape([LOGIN], YOUTUBE), YOUTUBE)
-        for content, expected in ((session.to_netscape([{**LOGIN, "value": "newer"}], YOUTUBE), "newer"),
-                                  ("# Netscape HTTP Cookie File\n", "newer")):
-            with session.cookie_args(self.dir, YOUTUBE) as args:
-                Path(args[1]).write_text(content, encoding="utf-8")
-            self.assertIn(expected, session.load(YOUTUBE))
+        self.use([{**LOGIN, "value": "newer"}])
+        self.assertIn("newer", session.load(YOUTUBE))
+        self.use(None)
+        self.assertIn("newer", session.load(YOUTUBE))
+
+    def test_a_sign_in_the_site_has_dropped_is_forgotten(self):
+        session.save(session.to_netscape([LOGIN], YOUTUBE), YOUTUBE)
+        self.use([{**LOGIN, "name": "PREF"}])  # the site took the login cookie away
+        self.assertFalse(session.signed_in(YOUTUBE))
+
+    def test_an_older_run_leaves_a_newer_sign_in_alone(self):
+        again = session.to_netscape([{**LOGIN, "value": "again"}], YOUTUBE)
+        for leaves in ([{**LOGIN, "value": "renewed"}], [{**LOGIN, "name": "PREF"}]):
+            session.save(session.to_netscape([LOGIN], YOUTUBE), YOUTUBE)
+            self.use(leaves, meanwhile=lambda: session.save(again, YOUTUBE))
+            self.assertEqual(session.load(YOUTUBE), again)
+        self.use([{**LOGIN, "value": "renewed"}], meanwhile=lambda: session.clear(YOUTUBE))
+        self.assertFalse(session.signed_in(YOUTUBE), "signed out while it ran")
 
     def test_each_site_has_its_own_sign_in(self):
         account = {**LOGIN, "name": "SESSDATA", "value": "bili", "domain": ".bilibili.tv"}
@@ -82,6 +105,45 @@ class SessionTests(unittest.TestCase):
     def test_signed_out_gives_no_arguments(self):
         with session.cookie_args(self.dir, YOUTUBE) as args:
             self.assertEqual(args, [])
+
+
+class Window:
+    """A sign-in window whose site replaces the key while its pages run, like YouTube: only the newest one goes on working."""
+    url = "https://www.youtube.com/"
+
+    def __init__(self):
+        self.key, self.closed, self.events = 1, threading.Event(), mock.MagicMock()
+
+    def get_current_url(self):
+        return self.url
+
+    def load_url(self, url):
+        self.url = url
+
+    def cookies(self):
+        self.clear_cookies()
+        return [{**LOGIN, "value": f"key{self.key}"}]
+
+    def clear_cookies(self):
+        self.key += self.url != YOUTUBE.quiet_page  # some time has passed
+
+    def destroy(self):
+        self.clear_cookies()
+        self.closed.set()
+
+
+class SignInTests(Case):
+    def test_a_quiet_page_is_on_the_site_that_was_signed_in_to(self):
+        self.assertEqual([urllib.parse.urlsplit(site.quiet_page).hostname for site in (YOUTUBE, BILIBILI)], [YOUTUBE.home, None])
+        self.assertTrue(BILIBILI.open_login)
+
+    def test_the_key_that_is_kept_goes_on_working(self):
+        window = Window()
+        with mock.patch.object(signin, "_create", return_value=window), mock.patch.object(signin, "_window", None), \
+                mock.patch.object(signin, "_read_cookies", Window.cookies), mock.patch.object(signin.time, "sleep"):
+            signin.open_window(YOUTUBE, lambda: None)
+            self.assertTrue(window.closed.wait(10))
+        self.assertIn(f"key{window.key}\n", session.load(YOUTUBE))
 
 
 if __name__ == "__main__":

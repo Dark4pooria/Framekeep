@@ -74,7 +74,7 @@ def open_window(site: Site, on_signed_in) -> None:
 
     def watch():
         """Look once a second, because a site can sign someone in without loading a new page."""
-        looks = showing = 0
+        looks = showing = waits = 0
         while _window is window:
             time.sleep(1)
             url = urllib.parse.urlsplit(window.get_current_url() or "")
@@ -84,6 +84,13 @@ def open_window(site: Site, on_signed_in) -> None:
                 looks += 1
                 showing += bool(window.evaluate_js(site.open_login))
             if not any(c["name"] in site.login_cookies for c in _read_cookies(window)):
+                continue
+            # While YouTube's own pages are open they replace the keys of the sign-in, and the older ones stop working
+            # some time later. So copy them from a page that runs nothing, and never open another with them.
+            if site.quiet_page and url.geturl() != site.quiet_page and waits < 15:
+                if not waits:
+                    window.load_url(site.quiet_page)
+                waits += 1
                 continue
             time.sleep(1)  # let the site finish setting the rest
             session.save(session.to_netscape(_read_cookies(window), site), site)
