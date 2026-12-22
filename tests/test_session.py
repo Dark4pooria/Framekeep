@@ -5,7 +5,7 @@ import urllib.parse
 from pathlib import Path
 from unittest import mock
 
-from engine import paths, session, signin, system
+from engine import keeper, paths, session, signin, system
 from engine.sites import BILIBILI, YOUTUBE, Site
 
 LOGIN = {"name": "LOGIN_INFO", "value": "s3cret", "domain": ".youtube.com", "path": "/", "secure": True,
@@ -17,9 +17,10 @@ class Case(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
-        p = mock.patch.object(paths, "DATA_DIR", self.dir)
-        p.start()
-        self.addCleanup(p.stop)
+        # A copy is how a Mac keeps every sign-in, and Windows all but YouTube's, which test_keeper.py is about.
+        for p in (mock.patch.object(paths, "DATA_DIR", self.dir), mock.patch.object(keeper, "handles", lambda site: False)):
+            p.start()
+            self.addCleanup(p.stop)
         if system.MAC:  # never touch the real app's sign-ins
             from engine import mac
             p = mock.patch.object(mac, "KEYCHAIN", "Framekeep tests")

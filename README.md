@@ -74,13 +74,15 @@ On a Mac, use Cmd instead of Ctrl.
 ## Safety
 
 - You sign in on the site's own page, in a separate private window. Framekeep never sees your password.
-- Only the YouTube or BiliBili session is kept, encrypted for your Windows account or in your Mac's Keychain, and it is only ever sent to that site.
+- For BiliBili, and for YouTube on a Mac, only that site's session is kept, encrypted for your Windows account or in your Mac's Keychain, and it is only ever sent to that site.
+- On Windows, YouTube stays signed in inside a private browser that only Framekeep uses, because Google can tie a sign-in to the browser it was made in. That browser holds your Google sign-in the way any browser does, encrypted for your Windows account. The downloader only gets YouTube's part, for one run at a time. Like any browser's, it's safe from other people who use the PC, but not from a harmful program running under your own account.
 - The title of the sign-in window shows which site you're on. Check it before you type a password.
 - Signing out makes Framekeep forget the session. If you think someone copied it, also sign that device out in your Google or BiliBili account.
 - Links to this computer or your home network are refused, and so are instructions hidden inside links.
 - Every download is checked to be a real video or sound file before it is opened, and can't make the program read your other files.
 - Editing happens on your computer. The editor can only open the videos you pick, and no website or other computer can ask it for them.
-- Nothing is sent anywhere except to the sites you download from, and to GitHub when you press **Update** or **Look for updates**.
+- Framekeep itself sends nothing anywhere except to the sites you download from, and to GitHub when you press **Update** or **Look for updates**. On Windows its windows run on Microsoft Edge's engine, which contacts Microsoft by itself.
+- While you're signed in to YouTube on Windows, Framekeep opens YouTube out of sight when it starts and before it looks up a YouTube link, and Google's sign-in page if YouTube has dropped the sign-in. That keeps you signed in.
 - A new version is only put in if it's exactly the file that GitHub has in this project's releases.
 
 ## Building it yourself

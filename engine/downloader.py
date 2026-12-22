@@ -89,8 +89,11 @@ def explain(stderr: str, site: Site) -> DownloadError:
 def _run(args, folder, site: Site, signed=False, **kw) -> proc.Result:
     try:
         if signed:
-            with session.cookie_args(folder, site) as cookies:
-                result = proc.run_steady([*_base_args(), *cookies, *args], cwd=folder, **kw)
+            for again in (False, True):
+                with session.cookie_args(folder, site, again) as cookies:
+                    result = proc.run_steady([*_base_args(), *cookies, *args], cwd=folder, **kw)
+                if not cookies.refused:
+                    break
         else:
             result = proc.run_steady([*_base_args(), *args], cwd=folder, **kw)
     except FileNotFoundError:

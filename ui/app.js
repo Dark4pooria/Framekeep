@@ -140,7 +140,7 @@ function openPage(next) {
   page = next;
   drawPage();
   editor.shown(page === "editor");
-  if (page in ACCOUNTS) drawAccounts();
+  if (page in ACCOUNTS) { drawAccounts(); attempt(refresh)(); } // a site can end a sign-in at any time
   if (page === "videos") editor.openVideos();
   if (page === "sites") openSites();
   if (page === "settings") openSettings();
@@ -221,6 +221,7 @@ async function lookUp(link, item = 0) {
     if (mine !== lookup) return;
     if (found.entries) { listing = { ...found, link }; showListing(); } else showVideo(found);
   } catch (e) {
+    if (e.code === "signin") attempt(refresh)(); // the sign-in may just have been found to have ended
     if (mine !== lookup) return;
     said = { text: e.message, action: e.code === "signin" ? signInButton(/bilibili\.tv/i.test(link) ? "bilibili" : "youtube", link)
       : e.code === "link" ? null : { label: "Try again", run: () => lookUp(link, item) } };
@@ -492,8 +493,9 @@ function drawAccounts() {
     $("account-icon").setAttribute("href", `#icon-${page}`);
     $("account-name").textContent = ACCOUNTS[page];
     $("account-button").textContent = signedIn[page] ? "Sign out" : "Sign in";
-    $("account-text").textContent = signedIn[page]
-      ? `You’re signed in. Only the ${ACCOUNTS[page]} session is kept, ${mac ? "in your Mac’s Keychain" : "encrypted for your Windows account"}.` : SIGNED_OUT[page];
+    $("account-text").textContent = !signedIn[page] ? SIGNED_OUT[page] : page === "youtube" && !mac
+      ? "You’re signed in, in a private browser that only Framekeep uses. It keeps your Google sign-in the way any browser does, encrypted for your Windows account. Signing out deletes it."
+      : `You’re signed in. Only the ${ACCOUNTS[page]} session is kept, ${mac ? "in your Mac’s Keychain" : "encrypted for your Windows account"}.`;
   }
   const best = video?.qualities[0]?.height, limited = video?.site === "bilibili" && best < 720;
   $("quality-note").hidden = !limited;

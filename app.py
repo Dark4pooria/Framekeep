@@ -1,13 +1,14 @@
 """Framekeep's window."""
 import os
 import sys
+import threading
 import time
 from types import SimpleNamespace
 
 import webview
 from webview import dom
 
-from engine import APP_NAME, paths, signin, system
+from engine import APP_NAME, keeper, paths, signin, system
 from engine.api import Api
 
 BACK, TEXT = 0xE3E3E6, 0x2B2C2F  # the title bar, as light as the bar along the bottom
@@ -83,12 +84,18 @@ def main():
                 time.sleep(0.05)
             api._queue.wipe()
 
+    def renew_sign_in():
+        keeper.start()
+        window.run_js("refresh()")  # it may turn out to have ended
+
     window.events.before_show += colour_title_bar
     window.events.closing += closing
     window.events.loaded += take_files
+    window.events.loaded += lambda: threading.Thread(target=renew_sign_in, daemon=True).start()
     webview.start(private_mode=True)
     api._lookup.set()
     api._queue.wipe()
+    keeper.stop()
     if system.MAC:  # pywebview may still be handing the page an answer, and without a page that would never end
         os._exit(0)
 

@@ -133,8 +133,15 @@ class UpdateButtonTests(unittest.TestCase):
     def test_a_newer_version_takes_over(self):
         self.assertEqual(self.api.update_app(), {"ok": True, "data": "99.0.0"})
         self.installed.assert_called_once_with(Path("new"), paths.APP_DIR)
-        self.api._signin.close.assert_called_once_with()
         self.api._window.destroy.assert_called_once_with()
+
+    def test_a_sign_in_window_never_keeps_the_app_open(self):
+        """On Windows, closing the app's own window asks first, and only then closes the others. A Mac doesn't ask."""
+        for mac, closed_here in ((False, 0), (True, 1)):
+            self.patch(system, "MAC", mac)
+            self.api._signin.close.reset_mock()
+            self.api.update_app()
+            self.assertEqual(self.api._signin.close.call_count, closed_here)
 
     def test_the_app_stays_open_when_it_cannot_be_replaced(self):
         self.installed.side_effect = DownloadError("No.", "permission")

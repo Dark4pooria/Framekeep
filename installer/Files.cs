@@ -291,6 +291,14 @@ namespace FramekeepSetup
                 foreach (var file in Directory.GetFiles(DataFolder, pattern)) Delete(file);
             foreach (var temporary in new[] { Path.Combine(DataFolder, "jobs"), Path.Combine(DataFolder, "update") })
                 Quietly(() => { if (Directory.Exists(temporary)) Directory.Delete(temporary, true); });
+            Quietly(() => // browsers of sign-ins that were never finished, or that were signed out
+            {
+                string browsers = Path.Combine(DataFolder, "youtube"), note = Path.Combine(browsers, "sign-in.json");
+                var kept = File.Exists(note) ? File.ReadAllText(note) : "";
+                if (!Directory.Exists(browsers)) return;
+                foreach (var browser in Directory.GetDirectories(browsers).Where(b => !kept.Contains(Path.GetFileName(b))))
+                    Quietly(() => Directory.Delete(browser, true));
+            });
         }
 
         /// <summary>False if there were none, as when an administrator removes the program for someone else.</summary>
@@ -299,6 +307,13 @@ namespace FramekeepSetup
             if (!Directory.Exists(DataFolder)) return false;
             foreach (var pattern in new[] { "session-*.bin", "settings.json", "edit.json" })
                 foreach (var file in Directory.GetFiles(DataFolder, pattern)) Delete(file);
+            var browser = Path.Combine(DataFolder, "youtube"); // the one that stays signed in
+            for (int i = 0; i < 40 && Directory.Exists(browser); i++) // its engine closes a moment after Framekeep does
+            {
+                if (i > 0) System.Threading.Thread.Sleep(250);
+                Quietly(() => Directory.Delete(browser, true));
+            }
+            if (Directory.Exists(browser)) throw new Problem("The YouTube sign-in is still in use. Restart the PC, then delete this folder: " + browser);
             Quietly(() => Directory.Delete(DataFolder));
             return true;
         }

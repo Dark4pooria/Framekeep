@@ -1,4 +1,4 @@
-"""The saved sign-ins, one per site.
+"""The saved sign-ins, one per site. On Windows, YouTube's is kept in a browser instead: see keeper.py.
 
 Only the site's own cookies are kept, never those of a Google account used to sign in.
 Windows keeps them in a file only this Windows user on this PC can read, and a Mac in the
@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import paths, system
+from . import keeper, paths, system
 from .sites import Site
 
 _HEADER = "# Netscape HTTP Cookie File\n"
@@ -41,11 +41,13 @@ def to_netscape(cookies: list[dict], site: Site) -> str:
     return _HEADER + "\n".join(lines) + "\n"
 
 
-def _has_login(text: str, site: Site) -> bool:
+def has_login(text: str, site: Site) -> bool:
     return any(site.login_cookies.intersection(line.split("\t")[5:6]) for line in text.splitlines())
 
 
 def signed_in(site: Site) -> bool:
+    if keeper.handles(site):
+        return keeper.signed_in()
     return bool(site.signin_page) and system.has_secret(_file(site))
 
 
@@ -62,6 +64,8 @@ def load(site: Site) -> str | None:
 
 
 def clear(site: Site) -> None:
+    if keeper.handles(site):
+        return keeper.forget()
     with _lock:
         system.forget_secret(_file(site))
 
@@ -72,24 +76,35 @@ def _renew(used: str, left: str, site: Site) -> None:
     with _lock:
         if left in ("", used) or load(site) != used:  # cut short, unchanged, or signed out or in again meanwhile
             return
-        if _has_login(left, site):
+        if has_login(left, site):
             system.keep_secret(_file(site), left.encode())
         else:
             system.forget_secret(_file(site))
 
 
+class Arguments(list):
+    refused = False  # whether the site turned the sign-in down, and a new copy may do better
+
+
 @contextlib.contextmanager
-def cookie_args(folder: Path, site: Site):
-    """yt-dlp arguments for the saved sign-in, or none when signed out."""
-    text = load(site) if site.signin_page else None
+def cookie_args(folder: Path, site: Site, again=False):
+    """yt-dlp arguments for the sign-in, or none when signed out. `again` when the last ones were refused."""
+    kept = keeper.handles(site)
+    text = (keeper.cookies(again) if kept else load(site)) if site.signin_page else None
+    args = Arguments()
     if not text:
-        yield []
+        yield args
         return
     path = Path(folder) / f"c{time.time_ns()}.txt"
     try:
         path.write_text(text, encoding="utf-8", newline="\n")
-        yield ["--cookies", path]
+        args += ["--cookies", path]
+        yield args
         with contextlib.suppress(OSError):
-            _renew(text, path.read_text(encoding="utf-8"), site)
+            left = path.read_text(encoding="utf-8")
+            if kept:  # the browser renews it, so a run's changes are never saved
+                args.refused = bool(left) and not has_login(left, site)
+            else:
+                _renew(text, left, site)
     finally:
         path.unlink(missing_ok=True)

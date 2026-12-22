@@ -2,7 +2,8 @@
 
 The window has no access to the app, and the app never reads what is typed in it. Once
 the site reports a signed-in account, that site's cookies are saved (see session.py),
-the window's other cookies are wiped, and it closes.
+the window's other cookies are wiped, and it closes. YouTube on Windows is different: there
+the window's browser itself is kept (see keeper.py).
 
 On Windows it runs in a browser engine of its own. Edge's engine sometimes crashes as Google's
 page closes (seen in 2 of 13 tries), and sharing one engine turned the app's own window blank.
@@ -17,40 +18,36 @@ from pathlib import Path
 
 import webview
 
-from . import paths, session, system
+from . import keeper, paths, session, system
 from .sites import Site
 
 _window = None
+
+
+def cookie(name, value, domain, path, expires, secure, httponly) -> dict:
+    try:
+        expires = email.utils.parsedate_to_datetime(expires).timestamp()
+    except (TypeError, ValueError, OSError, OverflowError):
+        expires = 0
+    return {"name": name, "value": value, "domain": domain, "path": path or "/", "secure": bool(secure),
+            "httponly": bool(httponly), "expires": expires if expires > time.time() else 0}
 
 
 def _read_cookies(window) -> list[dict]:
     if system.MAC:
         from . import mac_window
         return mac_window.cookies(window)
-    out = []
-    for jar in window.get_cookies() or []:
-        for name, m in jar.items():
-            try:
-                expires = email.utils.parsedate_to_datetime(m["expires"]).timestamp()
-            except (TypeError, ValueError, OSError, OverflowError):
-                expires = 0
-            out.append({"name": name, "value": m.value, "domain": m["domain"], "path": m["path"] or "/",
-                        "secure": bool(m["secure"]), "httponly": bool(m["httponly"]),
-                        "expires": expires if expires > time.time() else 0})
-    return out
+    return [cookie(name, m.value, m["domain"], m["path"], m["expires"], m["secure"], m["httponly"])
+            for jar in window.get_cookies() or [] for name, m in jar.items()]
 
 
-def _create(title: str, page: str, folder: Path):
+def _create(title: str, page: str, folder: Path, keep: bool):
     """A window whose engine keeps its files in this folder. A folder of its own means an engine of its own.
     A Mac needs no folder: mac_window.py keeps each window's files in memory."""
     if system.MAC:
         return webview.create_window(title, page, width=560, height=820)
-    from webview.platforms import winforms
-    shared, winforms.cache_dir = winforms.cache_dir, str(folder)
-    try:
-        return webview.create_window(title, page, width=560, height=820)
-    finally:
-        winforms.cache_dir = shared
+    from . import kept_window
+    return kept_window.create(title, page, folder, keep)
 
 
 def _remove(folder: Path) -> None:
@@ -69,11 +66,14 @@ def open_window(site: Site, on_signed_in) -> None:
         if system.MAC:  # where that only brings a minimised window back, not one behind others
             _window.show()
         return
-    folder = paths.JOBS_DIR / f"sign-in-{uuid.uuid4().hex}"  # this whole place is also emptied at every start
-    window = _window = _create(f"Sign in to {site.name}", site.signin_page, folder)
+    keep = keeper.handles(site)
+    # Every sign-in starts with a new browser. The usual place for it is emptied whenever the app starts.
+    folder = keeper.new_folder() if keep else paths.JOBS_DIR / f"sign-in-{uuid.uuid4().hex}"
+    window = _window = _create(f"Sign in to {site.name}", site.signin_page, folder, keep)
 
     def watch():
         """Look once a second, because a site can sign someone in without loading a new page."""
+        global _window
         looks = showing = waits = 0
         shown = ""
         while _window is window:
@@ -97,6 +97,12 @@ def open_window(site: Site, on_signed_in) -> None:
                 waits += 1
                 continue
             time.sleep(1)  # let the site finish setting the rest
+            if keep:
+                if keeper.adopt(window, folder):  # it goes out of sight, and closes by itself
+                    _window = None
+                    on_signed_in()
+                    return
+                continue
             session.save(session.to_netscape(_read_cookies(window), site), site)
             on_signed_in()
             window.clear_cookies()
@@ -105,7 +111,10 @@ def open_window(site: Site, on_signed_in) -> None:
 
     def closed():
         global _window
-        _window = None
+        if _window is window:
+            _window = None
+        if keep:
+            return keeper.abandon(folder)
         threading.Thread(target=_remove, args=(folder,), daemon=True).start()
 
     window.events.closed += closed
@@ -113,6 +122,7 @@ def open_window(site: Site, on_signed_in) -> None:
 
 
 def close() -> None:
+    keeper.close()
     if _window is not None:
         _window.destroy()
 

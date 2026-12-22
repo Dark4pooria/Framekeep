@@ -301,7 +301,7 @@ class Api:
                 time.sleep(0.5)
             step("installing")
             system.install_update(file, paths.APP_DIR)
-            if self._signin:
+            if system.MAC:  # where this doesn't ask whether to stop, so app.py's closing() isn't heard
                 self._signin.close()  # the app only ends with its last window
             self._window.destroy()
             return release.version
