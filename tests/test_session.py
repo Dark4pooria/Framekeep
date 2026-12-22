@@ -36,6 +36,28 @@ class SessionTests(Case):
         self.assertEqual(text.splitlines()[1:],
                          ["#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t2000000000\tLOGIN_INFO\ts3cret"])
 
+    def test_no_cookie_is_ever_sent_over_plain_http(self):
+        text = session.to_netscape([{**LOGIN, "name": "SID", "secure": False}], YOUTUBE)
+        self.assertEqual(text.splitlines()[1].split("\t")[3], "TRUE")
+
+    @unittest.skipIf(system.MAC, "a Mac keeps them in the Keychain")
+    def test_signing_out_leaves_no_half_saved_copy(self):
+        session.save(session.to_netscape([LOGIN], YOUTUBE), YOUTUBE)
+        with (self.dir / "session-youtube.bin").open("rb"), self.assertRaises(OSError):  # another program is reading it
+            session.save(session.to_netscape([{**LOGIN, "value": "newer"}], YOUTUBE), YOUTUBE)
+        self.assertEqual([p.name for p in self.dir.iterdir()], ["session-youtube.bin"])
+        (self.dir / "session-youtube.new").write_bytes(b"left by a power cut")
+        session.clear(YOUTUBE)
+        self.assertEqual(list(self.dir.iterdir()), [])
+
+    @unittest.skipIf(system.MAC, "a Mac keeps them in the Keychain")
+    def test_a_damaged_sign_in_is_forgotten(self):
+        session.save(session.to_netscape([LOGIN], YOUTUBE), YOUTUBE)
+        (self.dir / "session-youtube.bin").write_bytes(b"")
+        with session.cookie_args(self.dir, YOUTUBE) as args:
+            self.assertEqual(args, [])
+        self.assertFalse(session.signed_in(YOUTUBE))
+
     def test_the_sign_in_is_never_kept_in_a_readable_file(self):
         session.save(session.to_netscape([LOGIN], YOUTUBE), YOUTUBE)
         self.assertEqual([p.name for p in self.dir.iterdir()], [] if system.MAC else ["session-youtube.bin"])
@@ -109,10 +131,13 @@ class SessionTests(Case):
 
 class Window:
     """A sign-in window whose site replaces the key while its pages run, like YouTube: only the newest one goes on working."""
-    url = "https://www.youtube.com/"
-
-    def __init__(self):
+    def __init__(self, url="https://www.youtube.com/"):
+        self.url, self.title, self.titled = url, "", threading.Event()
         self.key, self.closed, self.events = 1, threading.Event(), mock.MagicMock()
+
+    def set_title(self, title):
+        self.title = title
+        self.titled.set()
 
     def get_current_url(self):
         return self.url
@@ -137,13 +162,23 @@ class SignInTests(Case):
         self.assertEqual([urllib.parse.urlsplit(site.quiet_page).hostname for site in (YOUTUBE, BILIBILI)], [YOUTUBE.home, None])
         self.assertTrue(BILIBILI.open_login)
 
-    def test_the_key_that_is_kept_goes_on_working(self):
-        window = Window()
+    def sign_in(self, site, window, until):
         with mock.patch.object(signin, "_create", return_value=window), mock.patch.object(signin, "_window", None), \
                 mock.patch.object(signin, "_read_cookies", Window.cookies), mock.patch.object(signin.time, "sleep"):
-            signin.open_window(YOUTUBE, lambda: None)
-            self.assertTrue(window.closed.wait(10))
+            signin.open_window(site, lambda: None)
+            self.assertTrue(until.wait(5))
+
+    def test_the_key_that_is_kept_goes_on_working(self):
+        window = Window()
+        self.sign_in(YOUTUBE, window, window.closed)
         self.assertIn(f"key{window.key}\n", session.load(YOUTUBE))
+
+    def test_the_window_says_which_site_is_showing(self):
+        """It has no address bar, and an advert could open another site's page in it."""
+        window = Window("https://www.bilibili.tv.sign-in.a-very-long-name-to-hide-behind.example/login")
+        self.sign_in(BILIBILI, window, window.titled)
+        self.assertRegex(window.title, r"^….*hide-behind\.example - Sign in to BiliBili$")
+        self.assertFalse(session.signed_in(BILIBILI))
 
 
 if __name__ == "__main__":

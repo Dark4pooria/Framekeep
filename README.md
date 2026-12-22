@@ -75,6 +75,8 @@ On a Mac, use Cmd instead of Ctrl.
 
 - You sign in on the site's own page, in a separate private window. Framekeep never sees your password.
 - Only the YouTube or BiliBili session is kept, encrypted for your Windows account or in your Mac's Keychain, and it is only ever sent to that site.
+- The title of the sign-in window shows which site you're on. Check it before you type a password.
+- Signing out makes Framekeep forget the session. If you think someone copied it, also sign that device out in your Google or BiliBili account.
 - Links to this computer or your home network are refused, and so are instructions hidden inside links.
 - Every download is checked to be a real video or sound file before it is opened, and can't make the program read your other files.
 - Editing happens on your computer. The editor can only open the videos you pick, and no website or other computer can ask it for them.

@@ -75,9 +75,13 @@ def open_window(site: Site, on_signed_in) -> None:
     def watch():
         """Look once a second, because a site can sign someone in without loading a new page."""
         looks = showing = waits = 0
+        shown = ""
         while _window is window:
             time.sleep(1)
             url = urllib.parse.urlsplit(window.get_current_url() or "")
+            if _window is window and url.hostname and url.hostname != shown:  # there is no address bar to see it in
+                shown = url.hostname
+                window.set_title(f"{shown if len(shown) <= 40 else '…' + shown[-40:]} - Sign in to {site.name}")
             if _window is not window or url.scheme != "https" or url.hostname != site.home:
                 continue
             if site.open_login and looks < 20 and showing < 4:  # then leave the page to the person

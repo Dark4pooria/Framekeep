@@ -132,9 +132,9 @@ namespace FramekeepSetup
         async void StartRemove()
         {
             if (NeedsPermission() || StillOpen(StartRemove)) return;
-            bool settings = choice.IsChecked == true;
-            await Work("Removing Framekeep", () => Product.Uninstall(folder, settings, p => Report(1 - p)), () =>
-                Say("Framekeep is removed", (settings ? "Its settings and sign-ins are gone too. " : "") + "Your videos are still where you saved them.", "Close", Window.Close, null, null));
+            bool settings = choice.IsChecked == true, removed = false;
+            await Work("Removing Framekeep", () => removed = Product.Uninstall(folder, settings, p => Report(1 - p)), () =>
+                Say("Framekeep is removed", (!settings ? "" : removed ? "Its settings and sign-ins are gone too. " : "This Windows account had no settings or sign-ins to delete. ") + "Your videos are still where you saved them.", "Close", Window.Close, null, null));
         }
 
         /// <summary>For a protected folder, such as Program Files: Windows asks, and a copy with permission takes over.</summary>

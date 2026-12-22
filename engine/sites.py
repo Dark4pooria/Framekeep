@@ -72,8 +72,6 @@ NAMES = {
 _PROTECTED = {"spotify.com": "Spotify", "deezer.com": "Deezer", "netflix.com": "Netflix", "primevideo.com": "Prime Video",
               "disneyplus.com": "Disney+", "music.apple.com": "Apple Music", "tidal.com": "Tidal"}
 
-_YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com",
-                  "www.youtube-nocookie.com"}
 _BILIBILI_HOSTS = {"bilibili.tv", "www.bilibili.tv", "m.bilibili.tv"}
 _YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 _LIST_ID = re.compile(r"[A-Za-z0-9_-]{2,64}")
@@ -164,13 +162,15 @@ def parse_link(text: str) -> str:
     if not url or not is_public(host):
         raise DownloadError("That doesn’t look like a link to a video. Copy the address of the page the video is on.",
                             "link")
-    if host == "youtu.be" or host in _YOUTUBE_HOSTS:
-        if host == "youtu.be":
+    # Whatever is looked up with a sign-in is rebuilt, so that the sign-in only ever travels over https.
+    site = site_of(text)
+    if site is YOUTUBE:
+        if host.endswith("youtu.be"):
             url = url._replace(path="/v" + url.path)
         if address := _youtube(url):
             return address
         raise DownloadError("That YouTube link isn’t a video, playlist or channel.", "link")
-    if host in _BILIBILI_HOSTS:
+    if site is BILIBILI:
         if address := _bilibili(url):
             return address
         raise DownloadError("That BiliBili link isn’t a video. Open the video or episode and copy that link.", "link")

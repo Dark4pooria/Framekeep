@@ -205,16 +205,26 @@ def has_secret(file: Path) -> bool:
 def keep_secret(file: Path, data: bytes) -> None:
     file.parent.mkdir(parents=True, exist_ok=True)
     tmp = file.with_suffix(".new")
-    tmp.write_bytes(_dpapi("CryptProtectData", data))
-    os.replace(tmp, file)
+    try:
+        tmp.write_bytes(_dpapi("CryptProtectData", data))
+        os.replace(tmp, file)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def read_secret(file: Path) -> bytes:
-    """Raises OSError when there is none, or it can't be read."""
-    return _dpapi("CryptUnprotectData", file.read_bytes())
+    """Raises OSError when there is none, or it can't be read. A damaged one is no use to anyone, so it goes."""
+    data = file.read_bytes()
+    try:
+        return _dpapi("CryptUnprotectData", data)
+    except OSError:
+        file.unlink(missing_ok=True)
+        raise
 
 
 def forget_secret(file: Path) -> None:
+    file.with_suffix(".new").unlink(missing_ok=True)  # half saved, if the PC stopped at that moment
     file.unlink(missing_ok=True)
 
 

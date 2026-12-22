@@ -35,7 +35,7 @@ def to_netscape(cookies: list[dict], site: Site) -> str:
         lines.append("\t".join([
             ("#HttpOnly_" if c.get("httponly") else "") + c["domain"],
             "TRUE" if c["domain"].startswith(".") else "FALSE",
-            c["path"], "TRUE" if c.get("secure") else "FALSE",
+            c["path"], "TRUE",  # only over https, whatever the site itself allows
             str(int(c.get("expires") or 0)), c["name"], c["value"],
         ]))
     return _HEADER + "\n".join(lines) + "\n"

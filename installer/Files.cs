@@ -255,8 +255,8 @@ namespace FramekeepSetup
             }
         }
 
-        /// <summary>Remove only what was installed. Videos and anything else in the folder stay.</summary>
-        public static void Uninstall(string folder, bool settings, Action<double> progress)
+        /// <summary>Remove only what was installed. Videos and anything else in the folder stay. True if there were settings to delete, and they are gone.</summary>
+        public static bool Uninstall(string folder, bool settings, Action<double> progress)
         {
             NeedsChanging(folder);
             if (Running(folder).Count > 0) throw new Problem("Framekeep is still open. Close it, then try again.");
@@ -277,18 +277,30 @@ namespace FramekeepSetup
                 Quietly(() => { if (File.Exists(link) && IsInside(folder, Link.Target(link))) File.Delete(link); });
             string version, current = Installed(out version);
             if (current == null || string.Equals(current, folder, StringComparison.OrdinalIgnoreCase)) Registry.CurrentUser.DeleteSubKeyTree(Key, false);
-            if (settings) RemoveSettings();
+            RemoveTemporary();
+            bool removed = settings && RemoveSettings();
             progress(1);
+            return removed;
         }
 
-        static void RemoveSettings()
+        /// <summary>These always go. After a crash, a readable copy of a sign-in can be among them.</summary>
+        static void RemoveTemporary()
         {
             if (!Directory.Exists(DataFolder)) return;
-            foreach (var pattern in new[] { "session-*.bin", "session-*.new", "settings.json", "settings.new", "edit.json", "edit.new" }) // .new: half saved
+            foreach (var pattern in new[] { "session-*.new", "settings.new", "edit.new" }) // half saved
                 foreach (var file in Directory.GetFiles(DataFolder, pattern)) Delete(file);
             foreach (var temporary in new[] { Path.Combine(DataFolder, "jobs"), Path.Combine(DataFolder, "update") })
                 Quietly(() => { if (Directory.Exists(temporary)) Directory.Delete(temporary, true); });
+        }
+
+        /// <summary>False if there were none, as when an administrator removes the program for someone else.</summary>
+        static bool RemoveSettings()
+        {
+            if (!Directory.Exists(DataFolder)) return false;
+            foreach (var pattern in new[] { "session-*.bin", "settings.json", "edit.json" })
+                foreach (var file in Directory.GetFiles(DataFolder, pattern)) Delete(file);
             Quietly(() => Directory.Delete(DataFolder));
+            return true;
         }
 
         static void Quietly(Action work)

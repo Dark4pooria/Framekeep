@@ -32,6 +32,16 @@ class LinkTests(unittest.TestCase):
             self.assertEqual(parse_link(link), f"https://www.youtube.com/watch?v={ID}", link)
             self.assertIs(site_of(parse_link(link)), YOUTUBE)
 
+    def test_no_youtube_address_is_opened_as_it_was_pasted(self):
+        """They are looked up with the sign-in, which must never travel over plain http."""
+        for link, expected in ((f"http://gaming.youtube.com/watch?v={ID}", f"watch?v={ID}"), (f"http://www.youtu.be/{ID}", f"watch?v={ID}"),
+                               ("http://uk.youtube.com/user/example", "user/example/videos")):
+            self.assertEqual(parse_link(link), "https://www.youtube.com/" + expected)
+        for link in ("http://studio.youtube.com/x", "http://a.youtu.be/x", "http://x.youtube-nocookie.com/x"):
+            with self.assertRaises(DownloadError, msg=link):
+                parse_link(link)
+        self.assertFalse(site_of(parse_link(f"https://evil-youtu.be/{ID}")).signin_page)
+
     def test_youtube_lists(self):
         for link, expected in (("https://www.youtube.com/playlist?list=PL1&si=x", "playlist?list=PL1"),
                                ("https://www.youtube.com/@TED", "@TED/videos"), ("youtube.com/@TED/shorts", "@TED/shorts"),
