@@ -4,157 +4,247 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: http://127.0.0.1:*; media-src http://127.0.0.1:*; connect-src 'self' http://127.0.0.1:*">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: http://127.0.0.1:*; media-src http://127.0.0.1:*; connect-src 'self' http://127.0.0.1:*">
 <title>Framekeep</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="editor.css">
 </head>
 <body>
-<svg hidden>
-  <symbol id="icon-downloads" viewBox="0 0 24 24"><path class="solid" d="M5 2h9.5L20 7.5V22H5ZM11 9v5H8l4.5 5 4.5-5h-3V9Z"/></symbol>
-  <symbol id="icon-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6.5" r="2.8"/><circle cx="6" cy="17.5" r="2.8"/><path d="M8.4 8 20.5 17M8.4 16 20.5 7"/></symbol>
-  <symbol id="icon-film" viewBox="0 0 24 24"><path class="solid" d="M2 4h20v16H2ZM3.6 6v2.4h2V6ZM3.6 10.8v2.4h2v-2.4ZM3.6 15.6V18h2v-2.4ZM18.4 6v2.4h2V6ZM18.4 10.8v2.4h2v-2.4ZM18.4 15.6V18h2v-2.4ZM7.8 6v5h8.4V6ZM7.8 13v5h8.4v-5Z"/></symbol>
-  <symbol id="icon-youtube" viewBox="0 0 24 24"><path class="solid" d="M5 4.5h14a3.5 3.5 0 0 1 3.5 3.5v8a3.5 3.5 0 0 1-3.5 3.5H5A3.5 3.5 0 0 1 1.5 16V8A3.5 3.5 0 0 1 5 4.5ZM9.8 8.2v7.6l6.4-3.8Z"/></symbol>
-  <symbol id="icon-bilibili" viewBox="0 0 24 24"><path d="m7 2.5 3 3M17 2.5l-3 3"/><path class="solid" d="M5 5.5h14A2.8 2.8 0 0 1 21.8 8.3v9.4A2.8 2.8 0 0 1 19 20.5H5a2.8 2.8 0 0 1-2.8-2.8V8.3A2.8 2.8 0 0 1 5 5.5ZM5 8v10h14V8ZM7 11.2v3h2v-3ZM15 11.2v3h2v-3Z"/></symbol>
-  <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19M4.2 7h15.6M4.2 17h15.6"/></symbol>
-  <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M2.5 7h9.5M18 7h3.5M2.5 17H6M12 17h9.5"/><circle cx="15" cy="7" r="2.8"/><circle cx="9" cy="17" r="2.8"/></symbol>
-  <symbol id="icon-new" viewBox="0 0 24 24"><path d="M19 12.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5.5M18 3v6M15 6h6"/></symbol>
-  <symbol id="icon-link" viewBox="0 0 24 24"><path d="M10 7H7.5a5 5 0 0 0 0 10H10M14 7h2.5a5 5 0 0 1 0 10H14M8.5 12h7"/></symbol>
-  <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5.5 5.5"/></symbol>
-  <symbol id="icon-back" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
-  <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 18V6.5A1.5 1.5 0 0 1 4.5 5h4.3l2.4 2.5h8.3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18Z"/></symbol>
-  <symbol id="icon-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
-  <symbol id="icon-again" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5M20 3.5v5h-5"/></symbol>
-  <symbol id="icon-play" viewBox="0 0 24 24"><path class="solid" d="M5.5 3.5v17L20.5 12Z"/></symbol>
-  <symbol id="icon-pause" viewBox="0 0 24 24"><path class="solid" d="M5.5 4h4.5v16H5.5ZM14 4h4.5v16H14Z"/></symbol>
-  <symbol id="icon-stop" viewBox="0 0 24 24"><path class="solid" d="M5 5h14v14H5Z"/></symbol>
-  <symbol id="icon-previous" viewBox="0 0 24 24"><path class="solid" d="M11.5 5v14L2 12ZM22 5v14l-9.5-7Z"/></symbol>
-  <symbol id="icon-next" viewBox="0 0 24 24"><path class="solid" d="M12.5 5v14l9.5-7ZM2 5v14l9.5-7Z"/></symbol>
-  <symbol id="icon-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
-  <symbol id="icon-cut-back" viewBox="0 0 24 24"><path class="solid" d="M4 5h2.5v14H4ZM20 5v14L8 12Z"/></symbol>
-  <symbol id="icon-cut-on" viewBox="0 0 24 24"><path class="solid" d="M17.5 5H20v14h-2.5ZM4 5v14l12-7Z"/></symbol>
+<svg class="unseen" aria-hidden="true">
+  <symbol id="icon-get" viewBox="0 0 24 24"><path d="M12 4.5v15M6 13.5l6 6 6-6"/></symbol>
+  <symbol id="icon-downloads" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 7.5V16M8.5 12.75 12 16.25l3.5-3.5"/></symbol>
+  <symbol id="icon-scissors" viewBox="0 0 24 24"><circle cx="6.25" cy="7" r="2.75"/><circle cx="6.25" cy="17" r="2.75"/><path d="M8.6 8.5 20 16.5M8.6 15.5 20 7.5"/></symbol>
+  <symbol id="icon-film" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7.5 4.5v15M16.5 4.5v15M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/></symbol>
+  <symbol id="icon-youtube" viewBox="0 0 24 24"><rect x="2.75" y="5.25" width="18.5" height="13.5" rx="4"/><path d="M10.25 9.4v5.2l4.4-2.6z" fill="currentColor"/></symbol>
+  <symbol id="icon-bilibili" viewBox="0 0 24 24"><path d="m8 3 2.5 2.75M16 3l-2.5 2.75"/><rect x="3" y="5.75" width="18" height="14" rx="3.5"/><path d="M8.75 11.25v2.5M15.25 11.25v2.5"/></symbol>
+  <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="3.9" ry="9"/><path d="M3 12h18"/></symbol>
+  <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h8.5M18 7h2M4 17h2M11.5 17H20"/><circle cx="15.25" cy="7" r="2.5"/><circle cx="8.75" cy="17" r="2.5"/></symbol>
+  <symbol id="icon-link" viewBox="0 0 24 24"><path d="M10 7H7.75a5 5 0 0 0 0 10H10M14 7h2.25a5 5 0 0 1 0 10H14M8.75 12h6.5"/></symbol>
+  <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.75" cy="10.75" r="6.5"/><path d="m15.5 15.5 4.75 4.75"/></symbol>
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+  <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3.5 17.5v-10a2 2 0 0 1 2-2h3.7L11.5 8h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="icon-again" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8L20 8.5M20 4v4.5h-4.5"/></symbol>
+  <symbol id="icon-play" viewBox="0 0 24 24"><path d="M7.5 5.6a1 1 0 0 1 1.5-.87l10 6.4a1 1 0 0 1 0 1.74l-10 6.4a1 1 0 0 1-1.5-.87Z"/></symbol>
+  <symbol id="icon-pause" viewBox="0 0 24 24"><rect x="6.25" y="5" width="4" height="14" rx="1.25" fill="currentColor"/><rect x="13.75" y="5" width="4" height="14" rx="1.25" fill="currentColor"/></symbol>
+  <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="icon-cut-back" viewBox="0 0 24 24"><path d="M5.5 5.5v13M19 6.5v11L10 12Z"/></symbol>
+  <symbol id="icon-cut-on" viewBox="0 0 24 24"><path d="M18.5 5.5v13M5 6.5v11l9-5.5Z"/></symbol>
   <symbol id="icon-frame-back" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
   <symbol id="icon-frame-on" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
-  <symbol id="icon-bigger" viewBox="0 0 24 24"><path d="M13.5 10.5 20 4M10.5 13.5 4 20M14 4h6v6M10 20H4v-6"/></symbol>
+  <symbol id="icon-bigger" viewBox="0 0 24 24"><path d="M13.5 10.5 20 4M10.5 13.5 4 20M14.5 4H20v5.5M9.5 20H4v-5.5"/></symbol>
   <symbol id="icon-smaller" viewBox="0 0 24 24"><path d="m13.5 10.5 7-7M10.5 13.5l-7 7M19.5 10.5h-6v-6M4.5 13.5h6v6"/></symbol>
-  <symbol id="icon-muted" viewBox="0 0 24 24"><path class="solid" d="M11 4.5 6 9H2.5v6H6l5 4.5Z"/><path d="m15.5 9.5 5 5M20.5 9.5l-5 5"/></symbol>
-  <symbol id="icon-quiet" viewBox="0 0 24 24"><path class="solid" d="M15 4.5 10 9H6.5v6H10l5 4.5Z"/></symbol>
-  <symbol id="icon-loud" viewBox="0 0 24 24"><path class="solid" d="M11 4.5 6 9H2.5v6H6l5 4.5Z"/><path d="M14.5 9a4.5 4.5 0 0 1 0 6M17.5 6.2a8.5 8.5 0 0 1 0 11.6"/></symbol>
-  <symbol id="icon-split" viewBox="0 0 24 24"><path d="M12 3v18M8.5 7.5H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h4.5M15.5 7.5H20a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-4.5"/></symbol>
-  <symbol id="icon-section" viewBox="0 0 24 24"><path d="M8 4H5v16h3M16 4h3v16h-3"/><path d="M9.5 12h5"/></symbol>
-  <symbol id="icon-delete" viewBox="0 0 24 24"><path d="M4 6.5h16M9.5 6V4h5v2M6.5 6.5 7.5 20h9l1-13.5M10.2 10.5v6M13.8 10.5v6"/></symbol>
-  <symbol id="icon-undo" viewBox="0 0 24 24"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></symbol>
-  <symbol id="icon-redo" viewBox="0 0 24 24"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.5H10a5.5 5.5 0 0 0 0 11h3"/></symbol>
+  <symbol id="icon-muted" viewBox="0 0 24 24"><path d="M11 5 6.5 9h-3v6h3l4.5 4ZM15.5 9.5l5 5M20.5 9.5l-5 5"/></symbol>
+  <symbol id="icon-loud" viewBox="0 0 24 24"><path d="M11 5 6.5 9h-3v6h3l4.5 4ZM14.5 9a4.5 4.5 0 0 1 0 6M17.5 6.2a8.5 8.5 0 0 1 0 11.6"/></symbol>
+  <symbol id="icon-boost" viewBox="0 0 24 24"><path d="m12 4 1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8Z"/></symbol>
+  <symbol id="icon-split" viewBox="0 0 24 24"><path d="M12 3v18M8.5 7.5H5A1.5 1.5 0 0 0 3.5 9v6A1.5 1.5 0 0 0 5 16.5h3.5M15.5 7.5H19A1.5 1.5 0 0 1 20.5 9v6a1.5 1.5 0 0 1-1.5 1.5h-3.5"/></symbol>
+  <symbol id="icon-section" viewBox="0 0 24 24"><path d="M8 4.5H5v15h3M16 4.5h3v15h-3M9.5 12h5"/></symbol>
+  <symbol id="icon-delete" viewBox="0 0 24 24"><path d="M4 6.5h16M9.5 6.5V5A1.5 1.5 0 0 1 11 3.5h2A1.5 1.5 0 0 1 14.5 5v1.5M6 6.5l.9 12.1a2 2 0 0 0 2 1.9h6.2a2 2 0 0 0 2-1.9L18 6.5M10 10.5v6M14 10.5v6"/></symbol>
+  <symbol id="icon-undo" viewBox="0 0 24 24"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5H14a5.25 5.25 0 0 1 0 10.5h-3"/></symbol>
+  <symbol id="icon-redo" viewBox="0 0 24 24"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.5H10a5.25 5.25 0 0 0 0 10.5h3"/></symbol>
+  <symbol id="icon-new" viewBox="0 0 24 24"><path d="M19 12.5V17a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 17V8a2.5 2.5 0 0 1 2.5-2.5H12M18 3v6M15 6h6"/></symbol>
   <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="icon-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
-  <symbol id="icon-fit" viewBox="0 0 24 24"><path d="M3 5v14M21 5v14M6.5 12h11M9.5 9l-3 3 3 3M14.5 9l3 3-3 3"/></symbol>
-  <symbol id="drop" viewBox="0 0 100 100"><rect class="box" x="1.5" y="1.5" width="97" height="97" rx="17"/><path class="arrow" d="M38 17h24v42h12L50 84 26 59h12Z"/></symbol>
+  <symbol id="icon-fit" viewBox="0 0 24 24"><path d="M3.5 5.5v13M20.5 5.5v13M7 12h10M9.5 9.5 7 12l2.5 2.5M14.5 9.5 17 12l-2.5 2.5"/></symbol>
+  <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+  <symbol id="icon-dots" viewBox="0 0 24 24"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="2.7"/></symbol>
+  <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M9 17.5V6.25l10.5-2v11.25"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17" cy="15.5" r="2.5"/></symbol>
+  <symbol id="icon-subtitles" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h3M13 12h4M7 15.5h6M16 15.5h1"/></symbol>
+  <symbol id="icon-file" viewBox="0 0 24 24"><path d="M14 3.5H7.5A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V8.5ZM14 3.5V7a1.5 1.5 0 0 0 1.5 1.5H19M9 14.5l2.25 2.25 4-4.25"/></symbol>
+  <symbol id="icon-disk" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="2.5"/><path d="m3.6 13.4 2.3-6.9a2 2 0 0 1 1.9-1.3h8.4a2 2 0 0 1 1.9 1.3l2.3 6.9M6.75 16.5h4.5"/></symbol>
+  <symbol id="icon-saved" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.25 2.75 2.75L16 9.5"/></symbol>
+  <symbol id="icon-coming" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V16M8.5 12.75 12 16.25l3.5-3.5"/></symbol>
+  <symbol id="icon-waiting" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="2.4"/></symbol>
+  <symbol id="icon-cancelled" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+  <symbol id="icon-trouble" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.25M12 16.25h.01"/></symbol>
+  <symbol id="icon-paste" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16" rx="2.5"/><path d="M9 4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6H9ZM9 11h6M9 15h4"/></symbol>
+  <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6.5A2.5 2.5 0 0 0 13 4H6.5A2.5 2.5 0 0 0 4 6.5V13a2.5 2.5 0 0 0 2.5 2.5h2"/></symbol>
+  <symbol id="drop" viewBox="0 0 100 100"><rect class="box" x="1.5" y="1.5" width="97" height="97" rx="20"/><path class="arrow" d="M50 25v48M31 55l19 19 19-19"/></symbol>
+  <symbol id="logo" viewBox="0 0 32 32"><clipPath id="frame"><rect y="4" width="32" height="24" rx="5"/></clipPath><g clip-path="url(#frame)"><path fill="#33427a" d="M0 4h7.3v24H0z"/><path fill="#c75b7a" d="M7 4h5.3v24H7z"/><path fill="#f2b05e" d="M12 4h7.3v24H12z"/><path fill="#f1ead8" d="M19 4h3.3v24H19z"/><path fill="#3c9c8e" d="M22 4h6.3v24H22z"/><path fill="#1d4d60" d="M28 4h4v24h-4z"/></g></symbol>
+  <linearGradient id="under" x1="0" y1="0" x2="0" y2="1"><stop class="top" offset="0"/><stop class="foot" offset="1"/></linearGradient>
 </svg>
+<canvas class="room" id="room" width="18" height="32" aria-hidden="true"></canvas>
 
 <nav class="side" id="rail" aria-label="Framekeep">
-  <canvas class="room" id="room" width="32" height="18" aria-hidden="true"></canvas>
+  <p class="brand"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg>Framekeep</p>
   <div class="sources">
-    <h2 id="group-library">Library</h2>
-    <ul aria-labelledby="group-library">
+    <ul>
       <li><button type="button" data-page="downloads"><svg class="icon" aria-hidden="true"><use href="#icon-downloads"/></svg><span>Downloads</span><output id="download-busy" aria-live="off"></output></button></li>
       <li><button type="button" data-page="editor"><svg class="icon" aria-hidden="true"><use href="#icon-scissors"/></svg><span>Editor</span><output id="edit-busy" aria-live="off"></output></button></li>
-    </ul>
-    <h2 id="group-computer">My computer</h2>
-    <ul aria-labelledby="group-computer">
-      <li><button type="button" data-page="videos"><svg class="icon" aria-hidden="true"><use href="#icon-film"/></svg><span>My videos</span></button></li>
+      <li><button type="button" data-page="videos"><svg class="icon" aria-hidden="true"><use href="#icon-film"/></svg><span>My videos</span><output id="video-count" aria-live="off"></output></button></li>
     </ul>
     <h2 id="group-internet">Internet</h2>
     <ul aria-labelledby="group-internet">
       <li><button type="button" data-page="youtube"><svg class="icon" aria-hidden="true"><use href="#icon-youtube"/></svg><span>YouTube</span><small id="youtube-state"></small></button></li>
       <li><button type="button" data-page="bilibili"><svg class="icon" aria-hidden="true"><use href="#icon-bilibili"/></svg><span>BiliBili</span><small id="bilibili-state"></small></button></li>
-      <li><button type="button" data-page="sites"><svg class="icon" aria-hidden="true"><use href="#icon-globe"/></svg><span>All sites</span></button></li>
+      <li><button type="button" data-page="sites"><svg class="icon" aria-hidden="true"><use href="#icon-globe"/></svg><span>All sites</span><small class="many">1,000+</small></button></li>
     </ul>
   </div>
-  <button type="button" data-page="settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg><span>Settings</span></button>
+  <div class="gauge" id="gauge">
+    <p><span>Download speed</span><b class="chip" id="gauge-active"></b></p>
+    <p class="big-number"><output id="gauge-now" aria-live="off">0.0</output> MB/s</p>
+    <svg class="graph" id="gauge-graph" viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><path class="area" fill="url(#under)"/><path class="edge"/></svg>
+    <p><span id="gauge-waiting"></span><span id="gauge-peak"></span></p>
+  </div>
+  <div class="foot">
+    <button type="button" id="save-to"><svg class="icon" aria-hidden="true"><use href="#icon-folder"/></svg><span>Saving to <b class="folder-name"></b></span></button>
+    <button type="button" class="act" data-page="settings" aria-label="Settings" title="Settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></button>
+  </div>
 </nav>
 
-<header class="top">
-  <button type="button" id="back" hidden><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span></span></button>
-  <h1 id="page-title">Downloads</h1>
-  <form class="field" id="link-form">
+<div class="window">
+<header class="bar" id="bar">
+  <form class="field paste" id="link-form">
     <label class="unseen" for="link">Video link</label>
     <svg class="icon" aria-hidden="true"><use href="#icon-link"/></svg>
     <input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a video link">
+    <kbd id="link-key">Ctrl V</kbd>
+    <button type="button" class="act" id="link-clear" aria-label="Clear the link" title="Clear the link" hidden><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+    <button type="submit" class="button go" id="link-go"><svg class="icon" aria-hidden="true"><use href="#icon-get"/></svg>Get video</button>
   </form>
   <div class="field" id="site-field" hidden>
     <label class="unseen" for="site-search">Search for a site</label>
     <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
     <input id="site-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search for a site">
   </div>
+  <div class="tools" id="job-tools" role="group" aria-label="The picked download" hidden>
+    <button type="button" class="act" id="job-play" aria-label="Play" title="Play"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
+    <button type="button" class="act" id="job-stop" aria-label="Stop" title="Stop"><svg class="icon" aria-hidden="true"><use href="#icon-stop"/></svg></button>
+    <button type="button" class="act" id="job-again" aria-label="Try again" title="Try again"><svg class="icon" aria-hidden="true"><use href="#icon-again"/></svg></button>
+    <i></i>
+    <button type="button" class="act" id="job-edit" aria-label="Edit" title="Edit"><svg class="icon" aria-hidden="true"><use href="#icon-scissors"/></svg></button>
+    <button type="button" class="act" id="job-folder" aria-label="Show in folder" title="Show in folder"><svg class="icon" aria-hidden="true"><use href="#icon-folder"/></svg></button>
+    <i></i>
+    <button type="button" class="act" id="job-remove" aria-label="Remove from the list" title="Remove from the list"><svg class="icon" aria-hidden="true"><use href="#icon-delete"/></svg></button>
+  </div>
+  <div class="tools" id="edit-tools" role="group" aria-label="Editing" hidden>
+    <button type="button" class="tool ringed" id="add"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg><span>Add a video</span></button>
+    <i></i>
+    <button type="button" class="act" id="undo" aria-label="Undo"><svg class="icon" aria-hidden="true"><use href="#icon-undo"/></svg></button>
+    <button type="button" class="act" id="redo" aria-label="Redo"><svg class="icon" aria-hidden="true"><use href="#icon-redo"/></svg></button>
+    <i></i>
+    <button type="button" class="tool" id="split"><svg class="icon" aria-hidden="true"><use href="#icon-split"/></svg><span>Split</span></button>
+    <button type="button" class="tool" id="mark" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-section"/></svg><span>Select a section</span></button>
+    <button type="button" class="tool" id="delete"><svg class="icon" aria-hidden="true"><use href="#icon-delete"/></svg><span>Delete</span></button>
+    <div class="marked" id="marked" hidden>
+      <output id="marked-text"></output>
+      <button type="button" class="button go" id="cut-section">Cut it out</button>
+      <button type="button" class="button" id="keep-section">Keep only this</button>
+    </div>
+    <i></i>
+    <button type="button" class="tool" id="new-edit" title="New edit"><svg class="icon" aria-hidden="true"><use href="#icon-new"/></svg><span>New edit</span></button>
+  </div>
 </header>
 
 <main class="canvas">
   <!-- Downloads: nothing yet, finding a video, or what went wrong -->
   <section class="empty" id="start" tabindex="-1">
-    <svg class="drop" viewBox="0 0 100 100" aria-hidden="true"><rect class="box" x="1.5" y="1.5" width="97" height="97" rx="17"/><path class="arrow" d="M38 17h24v42h12L50 84 26 59h12Z"/><path class="trouble" d="M44 22h12l-2.5 36h-7ZM44 68h12v11H44Z"/></svg>
+    <button type="button" class="back" aria-label="Back" title="Back"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg></button>
+    <svg class="drop" viewBox="0 0 100 100" aria-hidden="true"><rect class="box" x="1.5" y="1.5" width="97" height="97" rx="20"/><path class="arrow" d="M50 25v48M31 55l19 19 19-19"/><path class="trouble" d="M50 27v28M50 72v.1"/></svg>
     <p class="big" id="start-text" role="status"></p>
-    <button type="button" class="button" id="start-action"></button>
+    <button type="button" class="button go" id="start-action"></button>
     <p class="more" id="start-more">YouTube, BiliBili, TikTok, Facebook, X, Twitch and over a thousand more. <button type="button" class="text" id="see-sites">See the sites</button></p>
   </section>
 
-  <section class="queue" id="queue" tabindex="-1" hidden aria-label="Downloads">
-    <div class="columns" aria-hidden="true"><span>Name</span><span>Quality</span><span>Status</span></div>
-    <ul id="jobs"></ul>
+  <section class="queue" id="queue" tabindex="-1" hidden aria-labelledby="queue-title">
+    <header class="head">
+      <div><h1 id="queue-title">Downloads</h1><p class="sub" id="queue-sum"></p></div>
+      <div class="tabs" id="filters" role="group" aria-label="Which downloads to show"></div>
+    </header>
+    <div class="columns" aria-hidden="true"><span>Name</span><span>Quality</span><span>Subtitles</span><span>Status</span><span>Progress</span><span>Speed</span><span>Time left</span><span></span></div>
+    <p class="unseen" role="status" id="job-said"></p>
+    <div class="list"><ul id="jobs"></ul><p class="none" id="none-here" hidden></p></div>
+    <section class="pane" id="details" aria-label="The picked download">
+      <header>
+        <div class="leaves" role="tablist" aria-label="About the picked download">
+          <button type="button" role="tab" id="leaf-progress" aria-controls="sheet-progress">Progress</button>
+          <button type="button" role="tab" id="leaf-speed" aria-controls="sheet-speed">Speed</button>
+          <button type="button" role="tab" id="leaf-info" aria-controls="sheet-info">Info</button>
+        </div>
+        <b id="picked-name"></b><span class="chip" id="picked-step"></span>
+        <button type="button" class="act" id="details-fold" aria-controls="details-body"><svg class="icon" aria-hidden="true"><use href="#icon-down"/></svg></button>
+      </header>
+      <div class="body" id="details-body">
+        <div class="leaf" id="sheet-progress" role="tabpanel" aria-labelledby="leaf-progress">
+          <div class="still" id="developing"><img class="latent" alt=""><img class="arrived" alt=""><img class="finished" alt=""><p class="caption" id="developing-caption" hidden>Your subtitles look like this</p></div>
+          <ol class="steps" id="steps"></ol>
+          <div class="trouble-said" id="trouble" hidden><p id="trouble-text"></p><button type="button" class="button" id="trouble-action"></button></div>
+          <dl class="tiles" id="tiles"></dl>
+        </div>
+        <div class="leaf" id="sheet-speed" role="tabpanel" aria-labelledby="leaf-speed" hidden>
+          <figure>
+            <svg class="graph" id="speed-graph" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="rules" d="M0 25H100M0 50H100M0 75H100"/><path class="area" fill="url(#under)"/><path class="edge"/></svg>
+            <span id="speed-top"></span><span id="speed-from"></span><span id="speed-to"></span>
+            <figcaption id="speed-none"></figcaption>
+          </figure>
+          <dl class="tiles" id="speed-tiles"></dl>
+        </div>
+        <div class="leaf" id="sheet-info" role="tabpanel" aria-labelledby="leaf-info" hidden><dl class="facts" id="info"></dl></div>
+      </div>
+    </section>
+    <footer class="status">
+      <span class="now" id="status-speed"><svg class="icon" aria-hidden="true"><use href="#icon-get"/></svg><output aria-live="off"></output></span><span id="status-doing"></span>
+      <span class="end"><svg class="icon" aria-hidden="true"><use href="#icon-folder"/></svg><b class="folder-name"></b></span><span id="status-free" hidden><svg class="icon" aria-hidden="true"><use href="#icon-disk"/></svg><b></b></span>
+    </footer>
   </section>
 
   <section class="listing" id="listing" hidden aria-labelledby="listing-title">
-    <header><h2 id="listing-title" tabindex="-1"></h2><p id="listing-note"></p></header>
+    <header class="head"><button type="button" class="back" aria-label="Back" title="Back"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg></button><div><h1 id="listing-title" tabindex="-1"></h1><p class="sub" id="listing-note"></p></div></header>
     <ol id="entries"></ol>
   </section>
 
   <section class="choosing" id="viewer" hidden>
-    <div class="gate" aria-hidden="true">
-      <div class="picture" id="picture">
-        <img id="thumb" alt="">
-        <p class="caption" id="caption" hidden>Your subtitles will look like this</p>
+    <div class="chosen">
+      <header><button type="button" class="back" aria-label="Back" title="Back"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg></button><div><h1 id="title" tabindex="-1"></h1><p class="sub" id="facts"></p></div></header>
+      <div class="gate" id="gate" aria-hidden="true">
+        <div class="picture" id="picture">
+          <img id="thumb" alt="">
+          <p class="caption" id="caption" hidden>Your subtitles will look like this</p>
+        </div>
       </div>
+      <section class="looks" id="looks" aria-labelledby="looks-title">
+        <div><h2 id="looks-title">How the subtitles look</h2><p>They become part of the picture, so they show on any player, phone or TV.</p></div>
+        <fieldset><legend>Text size</legend><div class="tabs sizes">
+          <label title="Small text"><input type="radio" name="size" value="small" aria-label="Small text"><span>A</span></label>
+          <label title="Medium text"><input type="radio" name="size" value="medium" aria-label="Medium text" checked><span>A</span></label>
+          <label title="Large text"><input type="radio" name="size" value="large" aria-label="Large text"><span>A</span></label>
+        </div></fieldset>
+        <fieldset><legend>Position</legend><div class="tabs">
+          <label><input type="radio" name="position" value="bottom" checked><span>Bottom</span></label>
+          <label><input type="radio" name="position" value="top"><span>Top</span></label>
+        </div></fieldset>
+      </section>
     </div>
     <aside class="inspector" aria-label="Download options">
-      <div class="about">
-        <h2 id="title" tabindex="-1"></h2>
-        <p id="facts"></p>
-      </div>
-      <fieldset class="segments" id="kind"><legend class="unseen">Save as</legend>
-        <label><input type="radio" name="kind" value="video" checked><span>Video</span></label>
-        <label><input type="radio" name="kind" value="sound"><span>Sound only</span></label>
+      <fieldset class="tabs" id="kind"><legend class="unseen">Save as</legend>
+        <label><input type="radio" name="kind" value="video" checked><span><svg class="icon" aria-hidden="true"><use href="#icon-film"/></svg>Video</span></label>
+        <label><input type="radio" name="kind" value="sound"><span><svg class="icon" aria-hidden="true"><use href="#icon-sound"/></svg>Sound only</span></label>
       </fieldset>
       <p class="aside-note" id="sound-note" hidden></p>
       <section id="quality-part">
-        <h3 id="quality-title">Quality</h3>
+        <h2 id="quality-title">Quality</h2>
         <div class="chips" id="qualities" role="radiogroup" aria-labelledby="quality-title"></div>
         <p class="aside-note" id="quality-note" hidden></p>
       </section>
       <section class="subtitles" id="subtitles-part">
-        <h3 id="subtitles-title">Subtitles</h3>
-        <label class="unseen" for="search">Search languages</label>
-        <input id="search" type="search" placeholder="Search languages" autocomplete="off" spellcheck="false">
-        <div class="tracks" id="tracks" role="radiogroup" aria-labelledby="subtitles-title"></div>
-        <div class="looks" id="looks">
-          <fieldset class="segments sizes"><legend class="unseen">Text size</legend>
-            <label title="Small text"><input type="radio" name="size" value="small" aria-label="Small text"><span>A</span></label>
-            <label title="Medium text"><input type="radio" name="size" value="medium" aria-label="Medium text" checked><span>A</span></label>
-            <label title="Large text"><input type="radio" name="size" value="large" aria-label="Large text"><span>A</span></label>
-          </fieldset>
-          <fieldset class="segments"><legend class="unseen">Position</legend>
-            <label><input type="radio" name="position" value="bottom" checked><span>Bottom</span></label>
-            <label><input type="radio" name="position" value="top"><span>Top</span></label>
-          </fieldset>
+        <header><h2 id="subtitles-title">Subtitles</h2><span id="languages"></span></header>
+        <div class="field" id="search-field">
+          <label class="unseen" for="search">Search languages</label>
+          <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+          <input id="search" type="search" placeholder="Search languages" autocomplete="off" spellcheck="false">
         </div>
+        <div class="tracks" id="tracks" role="radiogroup" aria-labelledby="subtitles-title"></div>
       </section>
-      <footer>
-        <button type="button" class="folder" id="change-folder"><svg class="icon" aria-hidden="true"><use href="#icon-folder"/></svg><span>Save to <b id="folder"></b></span><em>Change</em></button>
-        <button type="button" class="button go" id="download"></button>
-      </footer>
     </aside>
+    <footer class="out">
+      <dl class="tiles"><div><dt>Quality</dt><dd id="out-quality"></dd></div><div id="out-track"><dt>Subtitles</dt><dd id="out-subtitles"></dd></div><div id="out-weight"><dt>Size</dt><dd id="out-size"></dd></div></dl>
+      <button type="button" class="folder" id="change-folder"><span>Save to<b class="folder-name"></b></span><em>Change</em></button>
+      <button type="button" class="button go" id="download"><svg class="icon" aria-hidden="true"><use href="#icon-get"/></svg><span></span></button>
+    </footer>
   </section>
 
-  <section class="videos" id="videos" hidden>
-    <p class="lead" id="recent-note">The newest in your <b id="recent-folder"></b> folder. Click one to put it in the editor.</p>
+  <section class="videos" id="videos" hidden aria-labelledby="videos-title">
+    <header class="head"><div><h1 id="videos-title">My videos</h1><p class="sub" id="recent-note">The newest in your <b class="folder-name"></b> folder. Click one to put it in the editor.</p></div></header>
     <ul class="recent" id="recent"></ul>
     <div class="empty" id="no-videos" hidden>
       <svg class="drop" aria-hidden="true"><use href="#drop"/></svg>
@@ -165,23 +255,30 @@
 
   <section class="empty account" id="account" hidden aria-labelledby="account-name">
     <svg class="icon" aria-hidden="true"><use id="account-icon"/></svg>
-    <h2 class="big" id="account-name"></h2>
+    <h1 class="big" id="account-name"></h1>
+    <p class="signed" id="account-signed" hidden>Signed in</p>
     <button type="button" class="button" id="account-button"></button>
     <p class="more" id="account-text"></p>
   </section>
 
-  <section class="sheet" id="sites" hidden aria-label="Sites"><div id="site-list"></div></section>
+  <section class="page" id="sites" hidden aria-labelledby="sites-title">
+    <header class="head"><div><h1 id="sites-title">All sites</h1><p class="sub">These were tried with real links. Many more work too.</p></div></header>
+    <div class="scroll"><div id="site-list"></div></div>
+  </section>
 
-  <section class="sheet" id="settings" hidden aria-label="Settings">
-    <div class="box-list">
-      <div class="setting"><div><h3><label for="usual">Usual quality</label></h3><p>New videos start here. You can change it for each one.</p></div><select id="usual"></select></div>
-    </div>
-    <div class="box-list">
-      <div class="setting"><div><h3>Framekeep</h3><p id="app-text" role="status"></p></div><button type="button" id="look-for-updates" class="button">Look for updates</button></div>
-      <div class="setting"><div><h3>Downloader</h3><p id="downloader-text" role="status">Checking the version…</p></div><button type="button" id="update" class="button">Update</button></div>
-    </div>
-    <div class="box-list">
-      <div class="setting"><div><h3>Converting</h3><p id="encoder-text">Checking your hardware…</p></div></div>
+  <section class="page" id="settings" hidden aria-labelledby="settings-title">
+    <header class="head"><div><h1 id="settings-title">Settings</h1></div></header>
+    <div class="scroll">
+      <div class="box-list">
+        <div class="setting"><div><h2><label for="usual">Usual quality</label></h2><p>New videos start here. You can change it for each one.</p></div><select id="usual"></select></div>
+      </div>
+      <div class="box-list">
+        <div class="setting"><div><h2>Framekeep</h2><p id="app-text" role="status"></p></div><button type="button" id="look-for-updates" class="button">Look for updates</button></div>
+        <div class="setting"><div><h2>Downloader</h2><p id="downloader-text" role="status">Checking the version…</p></div><button type="button" id="update" class="button">Update</button></div>
+      </div>
+      <div class="box-list">
+        <div class="setting"><div><h2>Converting</h2><p id="encoder-text">Checking your hardware…</p></div></div>
+      </div>
     </div>
   </section>
 
@@ -191,7 +288,7 @@
       <svg class="drop" aria-hidden="true"><use href="#drop"/></svg>
       <p class="big">Drop a video here</p>
       <div class="ways">
-        <button type="button" class="button" id="choose-videos">Open a video…</button>
+        <button type="button" class="button go" id="choose-videos">Open a video…</button>
         <button type="button" class="button" id="bring-back" hidden>Bring back the last edit</button>
       </div>
       <p class="more">Cut it, join it with others and boost its sound. You can also pick one from <button type="button" class="text" id="see-videos">My videos</button>.</p>
@@ -204,60 +301,58 @@
           <p class="wait" id="wait" role="status" hidden></p>
         </div>
       </div>
+      <div class="player" id="edit-deck" role="group" aria-label="Player">
+        <input type="range" class="slider" id="seek" min="0" max="1" step="any" value="0" aria-label="Position">
+        <p class="clock"><output id="now" aria-live="off">0:00.00</output> / <output id="whole" aria-live="off">0:00.00</output></p>
+        <div class="middle">
+          <button type="button" class="act" id="to-start" aria-label="Previous cut"><svg class="icon" aria-hidden="true"><use href="#icon-cut-back"/></svg></button>
+          <button type="button" class="act" id="frame-back" aria-label="One frame back"><svg class="icon" aria-hidden="true"><use href="#icon-frame-back"/></svg></button>
+          <button type="button" class="button go" id="play" aria-label="Play"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
+          <button type="button" class="act" id="frame-on" aria-label="One frame on"><svg class="icon" aria-hidden="true"><use href="#icon-frame-on"/></svg></button>
+          <button type="button" class="act" id="to-end" aria-label="Next cut"><svg class="icon" aria-hidden="true"><use href="#icon-cut-on"/></svg></button>
+        </div>
+        <div class="listen">
+          <span title="How loud it plays here. The saved video keeps its own volume."><svg class="icon" aria-hidden="true"><use href="#icon-loud"/></svg><input type="range" class="slider" id="listen" min="0" max="1" step="0.01" value="1" aria-label="Listening volume"></span>
+          <button type="button" class="act" id="bigger" aria-label="Fill the window" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-bigger"/></svg></button>
+        </div>
+      </div>
     </div>
     <aside class="inspector" id="clip-panel" hidden aria-label="Sound and saving">
       <div class="options">
-        <div class="about">
-          <h2 id="clip-title"></h2>
-          <p id="clip-facts"></p>
-        </div>
+        <header class="about">
+          <h1 id="clip-title"></h1>
+          <p class="sub" id="clip-facts"></p>
+        </header>
         <section class="sound" id="sound-part">
-          <div class="heading"><h3><label for="volume">Volume</label></h3><output id="volume-text" aria-live="off">100%</output></div>
+          <div class="heading"><h2><label for="volume">Volume</label></h2><output id="volume-text" aria-live="off">100%</output></div>
           <input type="range" class="slider" id="volume" min="0" max="100" step="0.5" value="50">
           <div class="level" aria-hidden="true"><span id="level"></span></div>
           <div class="quick">
             <button type="button" class="button" id="mute"><svg class="icon" aria-hidden="true"><use href="#icon-muted"/></svg><span>Mute</span></button>
             <button type="button" class="button" id="normal">Normal</button>
-            <button type="button" class="button" id="boost"><svg class="icon" aria-hidden="true"><use href="#icon-loud"/></svg><span>Auto boost</span></button>
+            <button type="button" class="button" id="boost"><svg class="icon" aria-hidden="true"><use href="#icon-boost"/></svg><span>Auto boost</span></button>
           </div>
           <p class="aside-note" id="volume-note"></p>
         </section>
         <section class="fades" id="fades-part">
-          <h3>Fade the sound</h3>
-          <fieldset class="segments" id="fade-in"><legend>In</legend></fieldset>
-          <fieldset class="segments" id="fade-out"><legend>Out</legend></fieldset>
+          <h2>Fade the sound</h2>
+          <fieldset class="fade"><legend>In</legend><div class="tabs" id="fade-in"></div></fieldset>
+          <fieldset class="fade"><legend>Out</legend><div class="tabs" id="fade-out"></div></fieldset>
         </section>
         <p class="aside-note" id="everywhere-part" hidden><button type="button" class="text" id="everywhere">Use this volume on every clip</button></p>
       </div>
       <footer><button type="button" class="button go" id="open-save">Save the video</button></footer>
     </aside>
-    <div class="desk" id="desk" hidden role="group" aria-label="Timeline">
-      <div class="tools">
-        <div class="group">
-          <button type="button" class="tool" id="new-edit" title="New edit"><svg class="icon" aria-hidden="true"><use href="#icon-new"/></svg><span>New edit</span></button>
-          <button type="button" class="tool" id="undo" aria-label="Undo"><svg class="icon" aria-hidden="true"><use href="#icon-undo"/></svg></button>
-          <button type="button" class="tool" id="redo" aria-label="Redo"><svg class="icon" aria-hidden="true"><use href="#icon-redo"/></svg></button>
+    <div class="desk pane" id="desk" hidden role="group" aria-label="Timeline">
+      <header>
+        <h2>Timeline</h2><span id="film-facts"></span>
+        <div class="zooming">
+          <button type="button" class="act" id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg class="icon" aria-hidden="true"><use href="#icon-minus"/></svg></button>
+          <input type="range" class="slider" id="zoom" min="0" max="1" step="0.01" value="0" aria-label="Zoom">
+          <button type="button" class="act" id="zoom-in" aria-label="Zoom in" title="Zoom in"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg></button>
+          <button type="button" class="act" id="fit" aria-label="Show the whole edit" title="Show the whole edit"><svg class="icon" aria-hidden="true"><use href="#icon-fit"/></svg></button>
         </div>
-        <div class="group">
-          <button type="button" class="tool" id="split"><svg class="icon" aria-hidden="true"><use href="#icon-split"/></svg><span>Split</span></button>
-          <button type="button" class="tool" id="mark" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-section"/></svg><span>Select a section</span></button>
-          <button type="button" class="tool" id="delete"><svg class="icon" aria-hidden="true"><use href="#icon-delete"/></svg><span>Delete</span></button>
-        </div>
-        <div class="group marked" id="marked" hidden>
-          <output id="marked-text"></output>
-          <button type="button" class="button go" id="cut-section">Cut it out</button>
-          <button type="button" class="button" id="keep-section">Keep only this</button>
-        </div>
-        <div class="group end">
-          <button type="button" class="tool" id="add"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg><span>Add a video</span></button>
-          <span class="zooming">
-            <button type="button" class="tool" id="zoom-out" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#icon-minus"/></svg></button>
-            <input type="range" class="slider small" id="zoom" min="0" max="1" step="0.01" value="0" aria-label="Zoom">
-            <button type="button" class="tool" id="zoom-in" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg></button>
-            <button type="button" class="tool" id="fit" aria-label="Show the whole edit"><svg class="icon" aria-hidden="true"><use href="#icon-fit"/></svg></button>
-          </span>
-        </div>
-      </div>
+      </header>
       <div class="lane" id="lane">
         <div class="film" id="film">
           <canvas class="ruler" id="ruler" aria-hidden="true"></canvas>
@@ -272,43 +367,10 @@
     </div>
   </section>
 </main>
-
-<!-- Along the bottom: the picked download, or the player on the editor's page -->
-<footer class="deck" id="queue-deck" role="group" aria-label="The picked download">
-  <div class="joined">
-    <button type="button" id="job-back" aria-label="Previous download"><svg class="icon" aria-hidden="true"><use href="#icon-previous"/></svg></button>
-    <button type="button" id="job-play" aria-label="Play"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
-    <button type="button" id="job-on" aria-label="Next download"><svg class="icon" aria-hidden="true"><use href="#icon-next"/></svg></button>
-  </div>
-  <div class="joined"><button type="button" id="job-stop" aria-label="Stop"><svg class="icon" aria-hidden="true"><use href="#icon-stop"/></svg></button></div>
-  <div class="joined"><button type="button" id="job-list" aria-label="Show the downloads"><svg class="icon" aria-hidden="true"><use href="#icon-list"/></svg></button></div>
-  <div class="trough" id="job-trough" role="progressbar" aria-valuemin="0" aria-valuemax="100"><b id="job-name"></b></div>
-  <output class="clock" id="job-time" aria-live="off"></output>
-  <p class="unseen" role="status" id="job-said"></p>
-  <div class="joined"><button type="button" id="job-folder" aria-label="Show in folder"><svg class="icon" aria-hidden="true"><use href="#icon-folder"/></svg></button></div>
-</footer>
-<footer class="deck" id="edit-deck" role="group" aria-label="Player" hidden>
-  <div class="joined">
-    <button type="button" id="to-start" aria-label="Previous cut"><svg class="icon" aria-hidden="true"><use href="#icon-cut-back"/></svg></button>
-    <button type="button" id="play" aria-label="Play"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg></button>
-    <button type="button" id="to-end" aria-label="Next cut"><svg class="icon" aria-hidden="true"><use href="#icon-cut-on"/></svg></button>
-  </div>
-  <div class="joined">
-    <button type="button" id="frame-back" aria-label="One frame back"><svg class="icon" aria-hidden="true"><use href="#icon-frame-back"/></svg></button>
-    <button type="button" id="frame-on" aria-label="One frame on"><svg class="icon" aria-hidden="true"><use href="#icon-frame-on"/></svg></button>
-  </div>
-  <input type="range" class="trough" id="seek" min="0" max="1" step="any" value="0" aria-label="Position">
-  <p class="clock"><output id="now" aria-live="off">0:00.00</output> / <output id="whole" aria-live="off">0:00.00</output></p>
-  <div class="listen" title="How loud it plays here. The saved video keeps its own volume.">
-    <svg class="icon" aria-hidden="true"><use href="#icon-quiet"/></svg>
-    <input type="range" class="slider small" id="listen" min="0" max="1" step="0.01" value="1" aria-label="Listening volume">
-    <svg class="icon" aria-hidden="true"><use href="#icon-loud"/></svg>
-  </div>
-  <div class="joined"><button type="button" id="bigger" aria-label="Fill the window" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-bigger"/></svg></button></div>
-</footer>
+</div>
 
 <dialog id="save" aria-labelledby="save-title">
-  <header><h2 id="save-title">Save the video</h2><form method="dialog"><button class="tool" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></form></header>
+  <header><h2 id="save-title">Save the video</h2><form method="dialog"><button class="act" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></form></header>
   <div class="still" id="save-still"><img class="latent" alt=""><img class="finished" alt=""><span class="percent"></span></div>
   <form id="save-form">
     <label for="save-name">Name</label>
@@ -316,7 +378,7 @@
     <h3 id="sizes-title">Quality</h3>
     <div class="chips" id="sizes" role="radiogroup" aria-labelledby="sizes-title"></div>
     <footer>
-      <button type="button" class="folder" id="save-folder"><svg class="icon" aria-hidden="true"><use href="#icon-folder"/></svg><span>Save to <b></b></span><em>Change</em></button>
+      <button type="button" class="folder" id="save-folder"><span>Save to<b class="folder-name"></b></span><em>Change</em></button>
       <button type="submit" class="button go" id="save-go">Save</button>
     </footer>
   </form>
@@ -326,9 +388,12 @@
   </div>
 </dialog>
 
+<div class="menu" id="menu" role="menu" hidden></div>
 <div class="dropzone" id="dropzone" hidden><svg class="drop" aria-hidden="true"><use href="#drop"/></svg><p class="big" id="dropzone-text"></p></div>
 <div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" class="text" id="toast-action" hidden></button></div>
 <script src="app.js"></script>
+<script src="menu.js"></script>
+<script src="downloads.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

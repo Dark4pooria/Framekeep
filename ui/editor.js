@@ -2,7 +2,7 @@
 /* The editor: one row of clips that always touch, so there are never gaps to close. A clip is a stretch of a
    video, which itself is never changed. What's drawn glides to where it belongs after every edit. */
 const editor = (() => {
-  const PAD = 28, GAP = 3, FILM = 66, WAVE = 48, RULER = 26; // pixels; the heights are also in editor.css
+  const PAD = 28, GAP = 3, FILM = 70, WAVE = 56, RULER = 28; // pixels; the heights are also in editor.css
   const CLOSEST = 320, SHORTEST = 0.08, LOUDEST = 4, SNAP = 8;
   const PLAIN = "#b4b4b4", FADES = [[0, "Off"], [0.5, "½ s"], [1, "1 s"], [2, "2 s"]];
   const lane = $("lane"), film = $("film"), ruler = $("ruler");
@@ -98,7 +98,7 @@ const editor = (() => {
       const right = splitAt(time);
       if (right) { picked = right.key; time = placeOf(clips.indexOf(right)); } // cuts fall between two frames, and the line with them
     }, { still: true });
-    if (!done) toast("Move the red line to where you want the cut, then press Split.");
+    if (!done) toast("Move the white line to where you want the cut, then press Split.");
   }
   function cutSection(keepOnly) {
     const { from, to } = section, before = snapshot();
@@ -430,16 +430,15 @@ const editor = (() => {
     $("bench").hidden = any;
     $("bring-back").hidden = !past.length;
     for (const id of ["screen", "clip-panel", "desk"]) $(id).hidden = !any;
-    $("edit-deck").hidden = !open;
-    $("queue-deck").hidden = open;
-    for (const el of $("edit-deck").querySelectorAll("button, #seek")) el.disabled = !any;
+    $("edit-tools").hidden = !open;
+    for (const id of ["split", "mark", "delete", "new-edit"]) $(id).disabled = !any;
     drawBadge();
     if (!any) {
       if (open && drawn.size) fadeTo(dusk);
       fill(false);
       drawn.clear();
-      $("now").textContent = $("whole").textContent = exact(0);
-      $("seek").style.setProperty("--part", $("seek").value = 0);
+      for (const [id, from] of [["undo", past], ["redo", future]]) $(id).disabled = !from.length;
+      $("marked").hidden = true;
       return;
     }
     paintTimeline();
@@ -481,10 +480,11 @@ const editor = (() => {
     for (let n = Math.max(0, Math.floor((left - PAD) / pace / step)); ; n++) {
       const x = PAD + n * step * pace - left;
       if (x > width) break;
-      brush.fillStyle = "#4c5059";
+      brush.fillStyle = "rgb(228 231 238 / .34)";
       brush.fillRect(Math.round(x), RULER - 9, 1, 9);
-      brush.fillText(step < 1 ? `${clock(n * step + 1e-6)}.${Math.round(n * step * 10) % 10}` : clock(n * step), x + 10, 10);
-      brush.fillStyle = "#8d919b";
+      brush.fillStyle = "#b7b9c0";
+      brush.fillText(step < 1 ? `${clock(n * step + 1e-6)}.${Math.round(n * step * 10) % 10}` : clock(n * step), x + 6, 11);
+      brush.fillStyle = "rgb(228 231 238 / .24)";
       for (let i = 1; i < parts; i++) brush.fillRect(Math.round(x + (i * step * pace) / parts), RULER - 5, 1, 5);
     }
   }
@@ -557,10 +557,10 @@ const editor = (() => {
     const { wave } = source, bottom = FILM + WAVE;
     brush.fillStyle = source.tint ?? PLAIN;
     if (!wave?.length) { brush.globalAlpha = 0.5; brush.fillRect(0, bottom - 1.5, to - from, 1.5); brush.globalAlpha = 1; return; }
-    const step = 1 / ratio(), over = [];
+    const step = 3, over = [], base = bottom - 4, tall = WAVE - 10;
     brush.beginPath();
-    brush.moveTo(0, bottom);
-    for (let x = from; x <= to; x += step) {
+    // Bars sit at fixed moments of the video too, so they stay as they are while the timeline moves.
+    for (let x = Math.ceil((clip.start * pace + from) / step) * step - clip.start * pace + 1; x <= to; x += step) {
       const into = x / pace, first = (clip.start + into) * 50, last = first + (step / pace) * 50;
       let peak = 0;
       if (last - first < 1) { // closer than the readings: draw the line between two of them
@@ -569,12 +569,18 @@ const editor = (() => {
       } else for (let i = Math.floor(first); i < last; i++) if (wave[i] > peak) peak = wave[i];
       const size = (peak / 255) * Math.sqrt(loudnessAt(clip, into));
       if (size > 1.001) over.push(x);
-      brush.lineTo(x - from, bottom - Math.max(1.2, Math.min(1, size) * (WAVE - 5)));
+      const height = Math.max(0.1, Math.min(1, size) * tall);
+      brush.moveTo(x - from, base);
+      brush.lineTo(x - from, base - height);
     }
-    brush.lineTo(to - from, bottom);
-    brush.fill();
+    brush.strokeStyle = brush.fillStyle;
+    brush.lineWidth = 2;
+    brush.lineCap = "round";
+    brush.globalAlpha = 0.88;
+    brush.stroke();
+    brush.globalAlpha = 1;
     brush.fillStyle = "#ff8f7d"; // where the peaks are held back
-    for (const x of over) brush.fillRect(x - from, bottom - WAVE + 5, step, 3);
+    for (const x of over) brush.fillRect(x - from - 1, base - tall - 1, 2, 3);
   }
 
   function drawSection() {
@@ -591,7 +597,7 @@ const editor = (() => {
     $("needle").style.left = `${trim ? trim.needle : toX(time)}px`;
     $("now").textContent = exact(time);
     $("seek").value = time / (total() || 1);
-    $("seek").style.setProperty("--part", time / (total() || 1));
+    $("seek").style.setProperty("--part", `${(time / (total() || 1)) * 100}%`);
     $("seek").setAttribute("aria-valuetext", exact(time));
   }
   function followNeedle() {
@@ -632,8 +638,9 @@ const editor = (() => {
     const part = zoom * 100;
     $("zoom").style.setProperty("--part", `${part}%`);
     $("whole").textContent = exact(total());
+    $("film-facts").textContent = listed(plural(clips.length, "clip"), clock(total()));
     const main = mainSource();
-    $("monitor").style.setProperty("--ratio", clamp(main.width / main.height, 0.4, 3));
+    $("screen").style.setProperty("--ratio", clamp(main.width / main.height, 0.4, 3));
   }
 
   /* The panel on the right: the sound of the picked clip, or of them all */
@@ -648,7 +655,7 @@ const editor = (() => {
     $("clip-title").textContent = $("clip-title").title = one ? sourceOf(one).name : clips.length > 1 ? "All clips" : sourceOf(some[0]).name;
     const facts = one ? [clips.length > 1 && `Clip ${clips.indexOf(one) + 1} of ${clips.length}`, roughly(span(one))] : [clips.length > 1 && `${clips.length} clips`, roughly(total())];
     const about = one ? sourceOf(one) : main;
-    $("clip-facts").replaceChildren(...[...facts, qualityName(Math.min(about.width, about.height))].filter(Boolean).map((textContent) => make("span", { textContent })));
+    $("clip-facts").textContent = listed(...facts, qualityName(Math.min(about.width, about.height)));
     $("sound-part").classList.toggle("off", !audible);
     for (const id of ["volume", "mute", "normal", "boost"]) $(id).disabled = !audible;
     $("volume-text").textContent = mixed ? "Mixed" : volume ? `${Math.round(volume * 100)}%` : "Muted";
@@ -938,7 +945,7 @@ const editor = (() => {
     if (KEYS[key]) { e.preventDefault(); KEYS[key](); }
   });
   // A button that was clicked lets go of the keyboard, so that Space plays instead of pressing it again.
-  for (const id of ["rail", "cutting", "edit-deck"]) $(id).addEventListener("click", (e) => { if (e.detail) e.target.closest("button, input[type=range], input[type=radio]")?.blur(); }, true); // before its picture changes, which takes away what was clicked
+  for (const id of ["rail", "cutting", "edit-tools"]) $(id).addEventListener("click", (e) => { if (e.detail) e.target.closest("button, input[type=range], input[type=radio]")?.blur(); }, true); // before its picture changes, which takes away what was clicked
 
   const HINTS = { undo: `${CTRL}Z`, redo: isMac ? "⇧⌘Z" : "Ctrl+Y", split: "S", mark: "I and O", delete: isMac ? "⌫" : "Delete", "to-start": "↑", "to-end": "↓", "frame-back": "←", "frame-on": "→", "open-save": `${CTRL}S`, bigger: "F" };
   for (const [id, keys] of Object.entries(HINTS)) $(id).title = `${$(id).ariaLabel ?? $(id).textContent.trim()} (${keys})`;
@@ -966,7 +973,6 @@ const editor = (() => {
     const found = await ask("recent_videos"), key = JSON.stringify(found) + settings.folder;
     $("recent-note").hidden = !found.length;
     $("no-videos").hidden = found.length > 0;
-    $("recent-folder").textContent = folderName();
     if (key === shelved) return;
     shelved = key;
     const cards = found.map(({ key: id, name }) => {
@@ -985,8 +991,6 @@ const editor = (() => {
       card.querySelector("i").textContent = clock(about.duration);
     }
   });
-  const folderName = () => settings.folder.split(mac ? "/" : "\\").filter(Boolean).at(-1);
-
   /* Saving */
   const usualName = () => `${mainSource().name.slice(0, 100)} (edited)`;
   function poster() { // the frame on screen, to know the video by
@@ -1049,10 +1053,6 @@ const editor = (() => {
   $("outcome-again").addEventListener("click", attempt(async () => { await ask("retry", job.id); await refresh(); }));
   $("save-folder").addEventListener("click", () => $("change-folder").click());
   $("save").addEventListener("close", () => { if (job && !ACTIVE.has(job.state)) job = null; });
-  function drawFolder() {
-    $("save-folder").querySelector("b").textContent = folderName();
-    $("save-folder").title = settings.folder;
-  }
   function follow(jobs) { // called whenever the queue changes
     const busyOnes = jobs.filter((other) => ACTIVE.has(other.state) && !other.edited);
     const part = busyOnes.length === 1 ? busyOnes[0].progress : null;
@@ -1115,5 +1115,5 @@ const editor = (() => {
 
   drawPlay();
   listen();
-  return { shown, openVideos, openJob, dropped, follow, drawFolder };
+  return { shown, openVideos, openJob, dropped, follow };
 })();

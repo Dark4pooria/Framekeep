@@ -1,5 +1,6 @@
 """The queue: one download and one burn-in at a time, so the next video can
 download while the current one is being burned in. Edits wait for their turn among the burn-ins."""
+import contextlib
 import itertools
 import json
 import queue
@@ -19,6 +20,18 @@ ACTIVE = {"waiting", "downloading", "ready", "burning"}
 TRY_AGAIN = {"refused", "network", "tool"}  # problems that new links can solve
 YOUTUBE_TRIES = 5  # about one in five of its links is refused after the first megabyte
 RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{d}{n}" for d in ("COM", "LPT") for n in range(1, 10))}
+
+
+def time_left(job) -> float | None:
+    """Seconds until the step it's at is done, or None while that's anyone's guess."""
+    part = job.progress
+    if not part:
+        return None
+    if job.state == "downloading":
+        got, speed = sum(file["got"] for file in job.parts), job.speed  # read once, as the download clears it at any moment
+        return got * (1 - part) / part / speed if speed and got else None
+    spent = time.monotonic() - job.began
+    return spent * (1 - part) / part if job.state == "burning" and spent > 2 else None
 
 
 NAME_SIZE = 230  # bytes: a Mac allows 255, and " - unfinished 12.mp4" needs some
@@ -71,6 +84,10 @@ class Job:
     progress: float | None = None
     speed: float | None = None
     held: bool = False  # the site makes every downloader wait a few seconds before some videos
+    parts: list = field(default_factory=list)  # each file it downloads: what kind, how far, and its size
+    length: float = 0  # seconds of video
+    began: float = 0  # when it started on the step it's at
+    saved: int = 0  # bytes, once it is
     error: str = ""
     error_code: str = ""
     output: Path | None = None
@@ -93,7 +110,9 @@ class Job:
                 "title": self.title, "quality": self.quality, "sound_only": self.sound_only,
                 "language": self.track["name"] if self.track else None, "state": self.state,
                 "progress": self.progress, "speed": self.speed, "held": self.held, "error": self.error, "error_code": self.error_code,
-                "converting": self.used_gpu is not None or self.sound_only,
+                "converting": self.used_gpu is not None or self.sound_only, "link": self.url, "folder": str(self.folder),
+                "length": self.length, "size": self.saved, "left": time_left(self), "parts": self.parts,
+                "has_subtitles": bool(self.cues), "text_size": self.size, "position": self.position,
                 "file": self.output.name if self.output else None, "gpu": self.used_gpu}
 
 
@@ -107,6 +126,8 @@ class EditJob:
     folder: Path
     state: str = "ready"
     progress: float | None = None
+    began: float = 0
+    saved: int = 0
     error: str = ""
     error_code: str = ""
     output: Path | None = None
@@ -119,6 +140,7 @@ class EditJob:
         shape = editing.shape_of(self.clips, self.quality)
         return {"id": self.id, "video_id": f"edit {self.id}", "edited": True, "title": self.title, "quality": min(shape.width, shape.height),
                 "state": self.state, "progress": self.progress, "error": self.error, "error_code": self.error_code,
+                "folder": str(self.folder), "length": sum(clip.length for clip in self.clips), "size": self.saved, "left": time_left(self),
                 "file": self.output.name if self.output else None, "gpu": self.used_gpu}
 
 
@@ -137,7 +159,7 @@ class Queue:
         shutil.rmtree(paths.JOBS_DIR, ignore_errors=True)
 
     def add(self, **details) -> Job:
-        job = Job(id=next(self._ids), **details)
+        job = Job(id=next(self._ids), length=(details["info"] or {}).get("duration") or 0, **details)
         self.jobs[job.id] = job
         self._download.put(job)
         return job
@@ -152,9 +174,12 @@ class Queue:
         job = self.jobs[job_id]
         if job.state in ("failed", "cancelled"):
             job.folder = folder
+            if isinstance(job, Job):
+                job.parts = []
             job.cancel = threading.Event()
             edited = isinstance(job, EditJob)
             job.state, job.error, job.error_code, job.progress = "ready" if edited else "waiting", "", "", None
+            job.used_gpu = None
             (self._burn if edited else self._download).put(job)
 
     def stop(self, job_id: int) -> None:
@@ -180,6 +205,9 @@ class Queue:
         if isinstance(job, Job):
             job.files, job.cues, job.speed, job.held = [], [], None, False
         job.progress = None
+        if state == "done":
+            with contextlib.suppress(OSError):
+                job.saved = job.output.stat().st_size
         job.error, job.error_code, job.state = error, code, state
 
     def _work(self, source, step):
@@ -212,6 +240,7 @@ class Queue:
                     raise
                 whole = not refused
                 job.info = job.progress = job.speed = None  # start again with new links
+                job.parts = []
         job.progress, job.speed, job.held = None, None, False
         if job.cancel.is_set():
             raise proc.Cancelled()
@@ -232,13 +261,16 @@ class Queue:
             if not job.cues:
                 raise DownloadError(f"The {job.track['name']} subtitles are empty. Pick another language.")
 
-        def show(fraction, speed, held):
+        kinds = ["sound"] if job.sound_only else ["video", "sound"] if len(job.formats) > 1 else ["both"]
+
+        def show(fraction, speed, held, files):
             job.progress, job.speed, job.held = fraction, speed, held
+            job.parts = [{"kind": kind, **file} for kind, file in zip(kinds, files)]
 
         job.files = downloader.fetch_media(job.info, job.formats, job.work, job.site, show, job.cancel, whole)
 
     def _do_burn(self, job):
-        job.state, job.progress = "burning", 0.0
+        job.state, job.progress, job.began = "burning", 0.0, time.monotonic()
         if isinstance(job, EditJob):
             return self._make_edit(job)
         found = encoder.inspect(job.files[0])
@@ -280,6 +312,7 @@ class Queue:
         if not kbps and found.duration:
             kbps = job.files[0].stat().st_size / 125 / found.duration
         for attempt_gpu in ([True, False] if gpu else [False]):
+            job.progress, job.began = 0.0, time.monotonic()  # a second try starts from nothing
             job.used_gpu = None if copy_video else attempt_gpu
             args = encoder.build_args(job.files, part, subtitles="subs.ass" if job.track else None,
                                       copy_video=copy_video, copy_audio=sound.audio == "aac", gpu=attempt_gpu,
@@ -301,6 +334,7 @@ class Queue:
         whole = editing.picture_untouched(job.clips, job.quality)
         try:
             for gpu in ([True, False] if not whole and encoder.gpu_available() else [False]):
+                job.progress, job.began = 0.0, time.monotonic()
                 job.used_gpu = None if whole else gpu
                 shutil.rmtree(job.work, ignore_errors=True)
                 job.work.mkdir(parents=True)

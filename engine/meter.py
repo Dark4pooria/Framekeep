@@ -25,7 +25,7 @@ def _shares(formats: list[dict]) -> list[float]:
 
 
 class Meter:
-    """Calls show(fraction or None, bytes per second or None, whether the site makes us wait)."""
+    """Calls show(fraction or None, bytes per second or None, whether the site makes us wait, how far each file is)."""
 
     def __init__(self, formats: list[dict], show):
         self._names = [f"part{i}" for i in range(len(formats))]
@@ -37,7 +37,7 @@ class Meter:
     def read(self, line: str) -> bool:
         """Whether the line was progress, and so needn't be kept."""
         if "as required by the site" in line:
-            self._show(self._best, None, True)
+            self._show(self._best, None, True, self._files())
         if not line.startswith("FKP|"):
             return False
         _, name, *numbers = line.split("|")
@@ -50,11 +50,17 @@ class Meter:
                 if whole:
                     self._parts[name] = min(done / whole, 1.0)
                     break
+            if total:
+                self._sizes[name] = total
             if self._parts:
                 now = sum(self._shares[n] * part for n, part in self._parts.items())
                 self._best = min(max(now, self._best or 0.0), 1.0)
-        self._show(self._best, self._speed(), False)
+        self._show(self._best, self._speed(), False, self._files())
         return True
+
+    def _files(self) -> list[dict]:
+        """In the order of the formats. The size is 0 when nobody knows it."""
+        return [{"part": self._parts.get(n, 0), "got": round(self._bytes[n]), "size": round(self._sizes[n])} for n in self._names]
 
     def _speed(self) -> float | None:
         now, got = clock(), sum(self._bytes.values())

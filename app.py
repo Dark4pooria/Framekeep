@@ -11,7 +11,7 @@ from webview import dom
 from engine import APP_NAME, keeper, paths, signin, system
 from engine.api import Api
 
-BACK, TEXT = 0xE3E3E6, 0x2B2C2F  # the title bar, as light as the bar along the bottom
+BACK, TEXT = 0x161517, 0xF1F2F6  # the title bar is the same dark as the window around the sheet
 
 if system.MAC:
     from engine import mac_window
@@ -56,9 +56,11 @@ def main():
             return mac_window.colour_title_bar(window, BACK)
         bgr = lambda rgb: (rgb & 0xFF) << 16 | rgb & 0xFF00 | rgb >> 16
         handle = window.native.Handle.ToInt64()
-        for attribute, value in ((20, 0), (35, bgr(BACK)), (36, bgr(TEXT))):
+        for attribute, value in ((20, 1), (35, bgr(BACK)), (36, bgr(TEXT))):  # 20: light buttons, for a dark bar
             ctypes.windll.dwmapi.DwmSetWindowAttribute(
                 ctypes.c_void_p(handle), attribute, ctypes.byref(ctypes.c_int(value)), 4)
+        # Name and icon are in the sidebar already, so the bar shows neither. The taskbar still does.
+        ctypes.windll.uxtheme.SetWindowThemeAttribute(ctypes.c_void_p(handle), 1, (ctypes.c_uint32 * 2)(0x3, 0x3), 8)
 
     def take_files():
         """Hear about files dropped into the window. pywebview's own way to ask for that runs eval in the page, which

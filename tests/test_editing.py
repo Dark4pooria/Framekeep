@@ -253,6 +253,13 @@ class EditTests(unittest.TestCase):
         self.assertTrue(about["picture"].startswith("data:image/jpeg;base64,/9j/"))
         self.assertAlmostEqual(about["duration"], 8, delta=.1)
 
+    def test_folder_facts(self):
+        facts = self.ok(self.api.folder_facts())
+        self.assertGreater(facts["free"], 0)
+        self.assertGreaterEqual(facts["videos"], len(self.ok(self.api.recent_videos())))
+        with mock.patch("shutil.disk_usage", side_effect=OSError):  # a network folder that's away
+            self.assertIsNone(self.ok(self.api.folder_facts())["free"])
+
     def settled(self):
         deadline = time.time() + 60
         while not all(view["settled"] for view in self.ok(self.api.open_videos())) and time.time() < deadline:

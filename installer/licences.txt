@@ -6,6 +6,7 @@ Deno         MIT License.                                                       
 Python       Python Software Foundation License.                                  https://www.python.org
 pywebview    BSD 3-Clause License.                                                https://github.com/r0x0r/pywebview
 PyObjC       MIT License. Only on a Mac.                                          https://github.com/ronaldoussoren/pyobjc
+Inter        SIL Open Font License 1.1.                                           https://github.com/rsms/inter
 PyInstaller  GPLv2 or later, with an exception for the programs it packages.      https://pyinstaller.org
 
 The source code of each one is available at its address.

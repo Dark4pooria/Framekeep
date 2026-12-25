@@ -49,14 +49,21 @@ class MeterTests(unittest.TestCase):
 
     def test_the_speed_is_steady_and_covers_the_last_few_seconds(self):
         self.follow([VIDEO], *(f"FKP|part0|{n}000000|9000000|NA|NA|NA" for n in range(1, 9)))
-        self.assertEqual({round(speed) for _, speed, _ in self.shown[2:]}, {2_000_000})
+        self.assertEqual({round(speed) for _, speed, *_ in self.shown[2:]}, {2_000_000})
         self.now += 60  # a long pause, then more: not averaged over the pause
         self.meter.read("FKP|part0|8100000|9000000|NA|NA|NA")
         self.assertLess(self.shown[-1][1], 100_000)
 
     def test_a_wait_the_site_asks_for_is_told(self):
         self.follow([VIDEO], "[download] Sleeping 4.00 seconds as required by the site...", "FKP|part0|900000|9000000|NA|NA|NA")
-        self.assertEqual([waiting for *_, waiting in self.shown], [True, False])
+        self.assertEqual([waiting for _, _, waiting, _ in self.shown], [True, False])
+
+    def test_every_file_has_an_amount_of_its_own(self):
+        self.follow([VIDEO, {}], "FKP|part1|300|400|NA|NA|NA", "FKP|part1|400|400|NA|NA|NA", "FKP|part0|4500000|NA|NA|NA|NA")
+        self.assertEqual([files for *_, files in self.shown], [
+            [{"part": 0, "got": 0, "size": 9_000_000}, {"part": 0.75, "got": 300, "size": 400}],
+            [{"part": 0, "got": 0, "size": 9_000_000}, {"part": 1, "got": 400, "size": 400}],
+            [{"part": 0.5, "got": 4_500_000, "size": 9_000_000}, {"part": 1, "got": 400, "size": 400}]])
 
 
 if __name__ == "__main__":

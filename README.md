@@ -26,11 +26,11 @@ To remove it, sign out on Framekeep's **YouTube** and **BiliBili** pages, then d
 
 ## Using it
 
-1. Copy a video's link and paste it anywhere in the window, or drop it in. A link to a playlist, a channel or a page with several videos shows a list to pick from.
+1. Copy a video's link and paste it anywhere in the window, with the keys or a right-click, or drop it in. A link to a playlist, a channel or a page with several videos shows a list to pick from.
 2. Choose the quality and the subtitle language, or **Sound only**.
 3. Press **Download**. It joins the list under **Downloads**. You can add more while they work, and edit a finished one with its scissors.
 
-The buttons along the bottom are for the download you picked in the list: play it, stop it or show it in its folder.
+Click a download to see its steps, its speed and where it's saved. The buttons at the top are for the one you picked, and a right-click on any of them shows the same choices.
 
 YouTube usually needs you to sign in, and BiliBili (bilibili.tv) needs it for 720p. Both are on the left, under **Internet**.
 
@@ -45,7 +45,7 @@ Only save videos you have the right to save.
 Press **Editor** on the left and open a video, or drop one into the window. **My videos** has the newest ones you saved. Your videos are never changed: **Save the video** makes a new one.
 
 - **Cut a part out:** press **Select a section**, drag its two edges around the part, then press **Cut it out**. **Keep only this** does the opposite.
-- **Trim or split:** drag either end of a clip, or press **Split** to cut it at the red line. **Delete** removes the picked clip, and the rest closes up.
+- **Trim or split:** drag either end of a clip, or press **Split** to cut it at the white line. **Delete** removes the picked clip, and the rest closes up.
 - **Join videos:** press **Add a video** or the **+** at the end. Drag clips to put them in another order. Videos of different sizes and kinds can be mixed.
 - **Change the sound:** pick a clip and drag **Volume**, up to 400%. **Auto boost** finds the right loudness for you, and loud moments are held back so they don't crackle. You can also fade the sound in and out.
 
@@ -54,7 +54,7 @@ Every step can be undone. The edit is kept when you close Framekeep.
 | Key | What it does |
 | --- | --- |
 | Space | Play or pause |
-| S | Split at the red line |
+| S | Split at the white line |
 | I and O | Start and end a section |
 | Delete | Delete the section or the clip |
 | Left and Right | Move one frame, or with Shift five seconds |
@@ -113,5 +113,5 @@ For a new version, change `VERSION` in `engine/__init__.py` and push an annotate
 
 ## What it's built on
 
-[yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org), [Deno](https://deno.com), [Python](https://www.python.org), [pywebview](https://pywebview.flowrl.com), [PyObjC](https://pyobjc.readthedocs.io) and [PyInstaller](https://pyinstaller.org). Their licences are listed in [installer/licences.txt](installer/licences.txt).
+[yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org), [Deno](https://deno.com), [Python](https://www.python.org), [pywebview](https://pywebview.flowrl.com), [PyObjC](https://pyobjc.readthedocs.io), [Inter](https://rsms.me/inter) and [PyInstaller](https://pyinstaller.org). Their licences are listed in [installer/licences.txt](installer/licences.txt).
 The film in both pictures is [Big Buck Bunny](https://peach.blender.org), © 2008 Blender Foundation, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).

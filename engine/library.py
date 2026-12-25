@@ -212,15 +212,19 @@ class Library:
         source.copying, source.playable = 1.0, True
 
 
-def recent(folder: Path, limit: int = 12) -> list[Path]:
-    """The newest videos in the folder that downloads are saved to."""
+def videos_in(folder: Path) -> list[Path]:
+    """The videos in the folder that downloads are saved to, the newest first."""
     found = []
     with contextlib.suppress(OSError):
         for path in folder.iterdir():
             with contextlib.suppress(OSError):
                 if path.suffix.lower().lstrip(".") in KINDS and " - unfinished " not in path.name and path.is_file():
                     found.append((path.stat().st_mtime, path))
-    return [path for _, path in sorted(found, key=lambda item: item[0], reverse=True)[:limit]]
+    return [path for _, path in sorted(found, key=lambda item: item[0], reverse=True)]
+
+
+def recent(folder: Path, limit: int = 12) -> list[Path]:
+    return videos_in(folder)[:limit]
 
 
 def still_of(path: Path, media: encoder.Media, out: Path) -> bytes:

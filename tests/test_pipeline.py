@@ -9,9 +9,10 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-from engine import downloader, encoder, jobs, paths, system
+from engine import downloader, editing, encoder, jobs, paths, proc, system
 
 CUES = {"events": [{"tStartMs": 0, "dDurationMs": 2900, "segs": [{"utf8": "Hello"}]}]}
 
@@ -154,6 +155,61 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual([p.name for p in (self.out / "videos").iterdir()], ["A test [English].mp4"])
         self.assertFalse(job.work.exists())
 
+    def test_the_list_is_told_every_step(self):
+        job, seen = self.job(), []
+        while job.state in jobs.ACTIVE:
+            seen.append(job.view())
+            time.sleep(0.005)
+        done = job.view()
+        self.assertEqual(done["state"], "done", job.error)
+        self.assertEqual((done["length"], done["size"], done["left"]), (3, job.output.stat().st_size, None))
+        self.assertEqual((done["folder"], done["link"]), (str(job.folder), job.url))
+        self.assertEqual([(p["kind"], p["part"], p["got"]) for p in done["parts"]],
+                         [(kind, 1, (self.root / "web" / name).stat().st_size) for kind, name in (("video", "v.mp4"), ("sound", "a.m4a"))])
+        self.assertEqual({v["parts"][0]["kind"] for v in seen if v["parts"]}, {"video"})
+        json.dumps(seen)  # all of it has to reach the page
+
+    def test_the_time_left_follows_from_the_speed_or_from_the_time_so_far(self):
+        with mock.patch.object(self.queue._download, "put"):  # it only stands in line
+            job = self.job()
+        self.assertIsNone(job.view()["left"])
+        job.state, job.progress, job.speed = "downloading", 0.25, 1000
+        job.parts = [{"kind": "video", "part": 0.25, "got": 3000, "size": 12000}]
+        self.assertEqual(job.view()["left"], 9)
+        job.speed = None
+        self.assertIsNone(job.view()["left"])
+        job.state, job.progress, job.began = "burning", 0.5, time.monotonic() - 10
+        self.assertAlmostEqual(job.view()["left"], 10, delta=0.5)
+        job.began = time.monotonic()  # too early to tell
+        self.assertIsNone(job.view()["left"])
+
+    def test_the_time_left_copes_with_a_speed_that_is_cleared_meanwhile(self):
+        speeds = iter([1000, None, None])
+
+        class Downloading:
+            state, progress, parts = "downloading", 0.5, [{"got": 3000}]
+            speed = property(lambda self: next(speeds))
+        self.assertEqual(jobs.time_left(Downloading()), 3)
+
+    def test_the_processor_starts_counting_afresh_when_the_card_gives_up_halfway(self):
+        film = SimpleNamespace(video="vp9", audio="aac", simple=False, width=640, height=360, duration=3)
+        with mock.patch.object(self.queue._download, "put"):  # it only stands in line
+            video = self.job(track=None)
+        video.files, video.formats = [self.root / "web" / "v.mp4"], [{"vbr": 500}]
+        edit = jobs.EditJob(id=99, title="Any", clips=[], quality=0, folder=self.out / "videos")
+        for job, tool, name, make in ((video, encoder, "encode", lambda: self.queue._make_video(video, film, film, self.out / "part.mp4")),
+                                      (edit, editing, "make", lambda: self.queue._make_edit(edit))):
+            tries = []
+
+            def fail_halfway(*a, **kw):
+                tries.append((job.progress, time.monotonic() - job.began < 5))
+                job.progress, job.began = 0.6, time.monotonic() - 60
+                return proc.Result(1, "", "")
+            with self.subTest(name), mock.patch.object(tool, name, fail_halfway), mock.patch.object(encoder, "gpu_available", lambda: True), \
+                    mock.patch.object(editing, "picture_untouched", lambda *a: False):
+                self.assertRaises(downloader.DownloadError, make)
+                self.assertEqual(tries, [(0, True), (0, True)])
+
     def test_same_video_twice_keeps_both(self):
         first, second = self.job(), self.job()
         self.finish(first), self.finish(second)
@@ -185,6 +241,7 @@ class PipelineTests(unittest.TestCase):
     def test_another_site_with_srt_subtitles_and_no_details(self):
         job = self.job(**self.other_site("v.mp4"))
         self.assertEqual(self.finish(job), "done", job.error)
+        self.assertEqual([part["kind"] for part in job.view()["parts"]], ["both"])
         self.assertGreater(self.brightest(job.output)[1], 220)
 
     def test_a_format_that_needs_converting_with_an_odd_size(self):
@@ -204,6 +261,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(job.output.name, "A test.mp3")
         made = encoder.inspect(job.output)
         self.assertEqual((made.video, made.audio), ("", "mp3"))
+        self.assertEqual([part["kind"] for part in job.view()["parts"]], ["sound"])
         self.assertIn(b"Someone", job.output.read_bytes()[:500].replace(b"\0", b""))
 
     def in_pieces(self, query="x=1", wrong_by=0):
@@ -279,7 +337,11 @@ class PipelineTests(unittest.TestCase):
         time.sleep(0.5)
         self.assertEqual([p for p in self.out.rglob("*") if p.is_file()], [])
         elsewhere = self.out / "elsewhere"  # the folder chosen by then
-        self.queue.retry(job.id, elsewhere)
+        job.used_gpu = True  # as if it had been stopped later on
+        with mock.patch.object(self.queue._download, "put"):
+            self.queue.retry(job.id, elsewhere)
+        self.assertEqual((job.state, job.view()["gpu"]), ("waiting", None))
+        self.queue._download.put(job)
         self.assertEqual(self.finish(job), "done", job.error)
         self.assertEqual(job.output.parent, elsewhere)
 

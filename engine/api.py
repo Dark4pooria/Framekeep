@@ -66,6 +66,16 @@ class Api:
                 "account_changes": self._account_changes}
 
     @_answer
+    def folder_facts(self):
+        """How much room there is where videos are saved, and how many are there."""
+        folder = Path(settings.load()["folder"])
+        try:
+            free = shutil.disk_usage(folder).free
+        except OSError:  # a network folder that's away
+            free = None
+        return {"free": free, "videos": len(library.videos_in(folder))}
+
+    @_answer
     def clipboard(self):
         return system.clipboard_text().strip()
 
