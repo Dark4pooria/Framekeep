@@ -87,17 +87,17 @@ On a Mac, use Cmd instead of Ctrl.
 
 ## Building it yourself
 
-You need Windows 11 and Python 3.12. In PowerShell, in this folder:
+You need Windows 11 and Python 3.14. In PowerShell, in this folder:
 
-    py -3.12 -m venv .venv
+    py -3.14 -m venv .venv
     .venv\Scripts\python -m pip install -r requirements.txt
     powershell -ExecutionPolicy Bypass -File get-tools.ps1        downloads yt-dlp, FFmpeg and Deno into bin
     powershell -ExecutionPolicy Bypass -File build.ps1            makes the Framekeep folder
     powershell -ExecutionPolicy Bypass -File installer\build.ps1  makes FramekeepSetup.exe
 
-On a Mac with an Apple chip, with Python 3.12, in Terminal:
+On a Mac with an Apple chip, with Python 3.14, in Terminal:
 
-    python3.12 -m venv .venv
+    python3.14 -m venv .venv
     .venv/bin/python -m pip install -r requirements.txt
     mac/get-tools.sh        downloads yt-dlp, FFmpeg and Deno into bin
     mac/build.sh            makes Framekeep.dmg
